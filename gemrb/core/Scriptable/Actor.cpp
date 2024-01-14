@@ -7435,7 +7435,7 @@ void Actor::PerformAttack(ieDword gameTime)
 			usedLeftHand = true;
 		}
 	} else {
-		usedLeftHand = (bool) ((attacksperround - attackcount) & 1);
+		usedLeftHand = (IsDualWielding() && ((attacksperround - attackcount) & 1));
 	}
 	// anything in the left hand at all?
 	if (usedLeftHand && !weaponInfo[usedLeftHand].extHeader) usedLeftHand = false;
