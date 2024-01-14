@@ -500,20 +500,6 @@ void Map::UpdateScripts()
 		//definitely try to move it up if you experience freezes after timestop
 		actor->fxqueue.Cleanup();
 
-		// if the actor is immobile (only some states), don't run the scripts
-		// paused targets do something similar, but are handled in the effect
-		if (!game->StateOverrideFlag && !game->StateOverrideTime) {
-			// STATE_SLEEP allows actions if they are in actsleep.ids, so don't skip it here
-			// most holders and stunners set STATE_HELPLESS (while the original checked IE_HELD)
-			// iwd2 kegs start are helpless in the data already though - consolidate at some point
-			const auto state = actor->GetStat(IE_STATE_ID);
-			if ((state & (STATE_PETRIFIED | STATE_FROZEN)) || actor->GetStat(IE_AVATARREMOVAL) ||
-			    ((state & STATE_HELPLESS) && (!core->HasFeature(GFFlags::RULES_3ED) || actor->GetStat(IE_RACE) != 190))) {
-				actor->SetInternalFlag(IF_JUSTDIED, BitOp::NAND);
-				continue;
-			}
-		}
-
 		/*
 		 * we run scripts all at once because one of the actions in ProcessActions
 		 * might remove us from a cutscene and then bad things can happen when
