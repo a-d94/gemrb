@@ -2097,6 +2097,12 @@ bool GameControl::HandleActiveRegion(InfoPoint* trap, Actor* actor, const Point&
 			// always display overhead text; totsc's ar0511 library relies on it
 			DisplayString(trap);
 
+			// Queue movement before the script can add cutscene actions that CommandActor would clear.
+			if (trap->GetUsePoint()) {
+				std::string Tmp = fmt::format("TriggerWalkTo(\"{}\")", trap->GetScriptName());
+				actor->CommandActor(GenerateAction(std::move(Tmp)));
+			}
+
 			//the importer shouldn't load the script
 			//if it is unallowed anyway (though
 			//deactivated scripts could be reactivated)
@@ -2123,11 +2129,6 @@ bool GameControl::HandleActiveRegion(InfoPoint* trap, Actor* actor, const Point&
 				DisplayString(ip2);
 			}
 
-			if (trap->GetUsePoint()) {
-				std::string Tmp = fmt::format("TriggerWalkTo(\"{}\")", trap->GetScriptName());
-				actor->CommandActor(GenerateAction(std::move(Tmp)));
-				return true;
-			}
 			return true;
 		default:;
 	}
