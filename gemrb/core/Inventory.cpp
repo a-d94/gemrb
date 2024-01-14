@@ -23,6 +23,8 @@
 #include "Scriptable/Actor.h"
 #include "fmt/ranges.h"
 
+#include <array>
+
 namespace GemRB {
 
 static int SLOT_HEAD = -1;
@@ -1482,6 +1484,7 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 		gamedata->FreeItem(item, weapon->ItemResRef, false);
 		return;
 	}
+	ieDword strengthFlags = hittingHeader->RechargeFlags;
 	if (hittingHeader->AttackType == ITEM_AT_PROJECTILE) ranged = true; // throwing weapon
 
 	if (ranged) {
@@ -1500,6 +1503,7 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 		if (launcher->ItemResRef != weapon->ItemResRef) { // don't add bonuses without both launcher and ammo or they would be doubled
 			wi.launcherDmgBonus = launcherHeader->DamageBonus; // save the original bonus
 			wi.launcherTHAC0Bonus = launcherHeader->THAC0Bonus;
+			strengthFlags |= launcherHeader->RechargeFlags;
 		} else {
 			wi.launcherDmgBonus = 0;
 			wi.launcherTHAC0Bonus = 0;
@@ -1512,7 +1516,6 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 			// both launchers and ammo can be keen (00arow87)
 			wi.critrange--;
 		}
-
 		gamedata->FreeItem(launcherItem, launcher->ItemResRef, false);
 	} else {
 		wi.wflags = WEAPON_MELEE;
@@ -1539,10 +1542,10 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 	// so the extended header won't point into invalid memory
 	gamedata->FreeItem(item, weapon->ItemResRef, false);
 
-	// these flags are set by the launcher, not ammo
-	if (hittingHeader->RechargeFlags & IE_ITEM_USESTRENGTH) wi.wflags |= WEAPON_USESTRENGTH;
-	if (hittingHeader->RechargeFlags & IE_ITEM_USESTRENGTH_DMG) wi.wflags |= WEAPON_USESTRENGTH_DMG;
-	if (hittingHeader->RechargeFlags & IE_ITEM_USESTRENGTH_HIT) wi.wflags |= WEAPON_USESTRENGTH_HIT;
+	// Honor strength modifiers from both the active ability and a separate launcher.
+	if (strengthFlags & IE_ITEM_USESTRENGTH) wi.wflags |= WEAPON_USESTRENGTH;
+	if (strengthFlags & IE_ITEM_USESTRENGTH_DMG) wi.wflags |= WEAPON_USESTRENGTH_DMG;
+	if (strengthFlags & IE_ITEM_USESTRENGTH_HIT) wi.wflags |= WEAPON_USESTRENGTH_HIT;
 	// this flag is set in dagger/shortsword by the loader
 	if (hittingHeader->RechargeFlags & IE_ITEM_USEDEXTERITY) wi.wflags |= WEAPON_FINESSE;
 	if (hittingHeader->RechargeFlags & IE_ITEM_BREAKABLE) wi.wflags |= WEAPON_BREAKABLE;
