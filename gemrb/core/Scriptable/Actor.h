@@ -573,6 +573,8 @@ private:
 	void CreateDerivedStatsBG();
 	/* Set up all the missing stats on load time, or after level up */
 	void CreateDerivedStatsIWD2();
+	ieDword GetLevelIdInClass(ieDword classid) const;
+	ieDword GetClassLevelId(ieDword isClass) const;
 	/* Returns true if the dual class is backwards */
 	bool IsDualSwap() const;
 	int GetNonProficiencyPenalty(int stars) const;
@@ -787,10 +789,10 @@ public:
 	bool IsInCombat() const;
 	bool IsRunning() const { return InternalFlags & IF_RUNFLAGS; }
 	/* applies the kit abilities, returns false if kit is not applicable */
-	bool ApplyKit(bool remove, ieDword baseclass = 0, int diff = 0);
+	bool ApplyKit(bool remove, ieDword baseclass = 0, int diff = 0, bool pcflevel = false);
 	/* applies the class abilities*/
 	void ApplyClab(const ResRef& clab, ieDword max, int remove, int diff);
-	void ApplyClab2MC(const ResRef& clab, int diff, bool remove, ieDword kitclass);
+	void ApplyClab2MC(const ResRef& clab, int diff, bool remove, ieDword kitclass, ieDword levelid);
 	/* calls InitQuickSlot in PCStatStruct */
 	void SetupQuickSlot(unsigned int which, ieWord slot, ieWord headerIndex) const;
 	/* returns true if the actor is PC/joinable*/

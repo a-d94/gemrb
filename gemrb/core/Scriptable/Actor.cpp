@@ -731,35 +731,30 @@ static ResRef GetClab(TableMgr::index_t row, ieDword& kitclass)
 	return clab;
 }
 
-void Actor::ApplyClab2MC(const ResRef& clab, int diff, bool remove, ieDword kitclass)
+void Actor::ApplyClab2MC(const ResRef& clab, int diff, bool remove, ieDword kitclass, ieDword levelid)
 {
 	ieDword msk = 1;
 	bool isDualClassed = IsDualClassed();
-	for (unsigned int i = 1; (i < (unsigned int) classcount) && (msk <= multiclass); i++) {
-		if (!(multiclass & msk)) {
-			msk += msk;
-			continue;
-		}
+	for (unsigned int i = 1; (i < (unsigned int) classcount) && (msk <= multiclass); i++, msk <<= 1) {
+		if (!(multiclass & msk)) continue;
 
 		ieDword max = GetLevelInClass(i);
-		// don't apply/remove the old kit clab if the kit is disabled
-		if (i == kitclass && !IsKitInactive()) {
-			// in case of dc reactivation, we already removed the clabs on activation of new class
-			// so we shouldn't do it again as some of the effects could be permanent (oozemaster)
-			if (isDualClassed) {
-				ApplyClab(clab, max, 2, 0);
-			} else {
-				ApplyClab(clab, max, remove, diff);
+		if (!max) continue;
+
+		const ResRef& classClab = i == kitclass && !IsKitInactive() ? clab : class2kits[i].clab;
+		if (levelid && GetLevelIdInClass(i) != levelid) {
+			// On dual-class reactivation the old clab was already removed.
+			if (diff && isDualClassed && BaseStats[levelid] > max && BaseStats[levelid] - diff <= max) {
+				ApplyClab(classClab, max, 2, 0);
 			}
-		} else {
-			ApplyClab(class2kits[i].clab, max, remove, diff);
+			continue;
 		}
-		msk += msk;
+		ApplyClab(classClab, max, remove, diff);
 	}
 }
 
 //applies a kit on the character
-bool Actor::ApplyKit(bool remove, ieDword baseclass, int diff)
+bool Actor::ApplyKit(bool remove, ieDword baseclass, int diff, bool pcflevel)
 {
 	ieDword kit = GetStat(IE_KIT);
 	ieDword kitclass = 0;
@@ -776,15 +771,22 @@ bool Actor::ApplyKit(bool remove, ieDword baseclass, int diff)
 		cls = baseclass;
 	} else if (row) {
 		// bg2 kit abilities
-		// this doesn't do a kitMatchesClass like GetClabIWD2, since it is handled when applying the clab below
-		// NOTE: multiclass characters will get the clabs applied for all classes at once, so up to three times, since there are three level stats
-		// we can't rely on baseclass, since it will match only for combinations of fighters, mages and thieves.
-		// TODO: fix it — one application ensures no problems with stacking permanent effects
-		// NOTE: it can happen in normal play that we are leveling two classes at once, as some of the xp thresholds are shared (f/m at 250,000 xp).
 		clab = GetClab(row, kitclass);
 		if (clab.IsEmpty()) {
 			Log(ERROR, "Actor", "ApplyKit: could not look up the requested kit ({}), skipping!", kit);
 			return false;
+		}
+	}
+
+	ieDword levelid = 0;
+	if (creVersion != CREVersion::V2_2) {
+		if (pcflevel) {
+			// The BG-style level callbacks are keyed by slots, not by the actual classes.
+			if (baseclass == classesiwd2[ISFIGHTER]) levelid = IE_LEVEL;
+			else if (baseclass == classesiwd2[ISMAGE]) levelid = IE_LEVEL2;
+			else if (baseclass == classesiwd2[ISTHIEF]) levelid = IE_LEVEL3;
+		} else if (baseclass || kitclass) {
+			levelid = GetLevelIdInClass(baseclass ? baseclass : kitclass);
 		}
 	}
 
@@ -793,7 +795,7 @@ bool Actor::ApplyKit(bool remove, ieDword baseclass, int diff)
 
 	//multi class
 	if (multiclass) {
-		ApplyClab2MC(clab, diff, remove, kitclass);
+		ApplyClab2MC(clab, diff, remove, kitclass, levelid);
 		return true;
 	}
 
@@ -964,7 +966,7 @@ static void pcf_level(Actor* actor, ieDword oldValue, ieDword newValue, ieDword 
 	actor->SetBase(IE_CLASSLEVELSUM, sum);
 	actor->SetupFist();
 	if (newValue != oldValue) {
-		actor->ApplyKit(false, baseClass, newValue - oldValue);
+		actor->ApplyKit(false, baseClass, newValue - oldValue, true);
 	}
 	actor->GotLUFeedback = false;
 }
@@ -10727,14 +10729,13 @@ Actor* Actor::CopySelf(bool mislead, bool effects) const
 	return newActor;
 }
 
-//high level function, used by scripting
-ieDword Actor::GetLevelInClass(ieDword classid) const
+ieDword Actor::GetLevelIdInClass(ieDword classid) const
 {
 	if (creVersion == CREVersion::V2_2) {
 		//iwd2
 		for (int i = 0; i < ISCLASSES; i++) {
 			if (classid == classesiwd2[i]) {
-				return GetClassLevel(i);
+				return GetClassLevelId(i);
 			}
 		}
 		return 0;
@@ -10744,18 +10745,27 @@ ieDword Actor::GetLevelInClass(ieDword classid) const
 		classid = 0;
 	}
 	//other, levelslotsbg starts at 0 classid
-	return GetClassLevel(levelslotsbg[classid]);
+	return GetClassLevelId(levelslotsbg[classid]);
 }
 
-//lowlevel internal function, isclass is NOT the class id, but an internal index
-ieDword Actor::GetClassLevel(const ieDword isClass) const
+//high level function, used by scripting
+ieDword Actor::GetLevelInClass(ieDword classid) const
+{
+	ieDword levelid = GetLevelIdInClass(classid);
+	if (!levelid) {
+		return 0;
+	}
+	return BaseStats[levelid];
+}
+
+ieDword Actor::GetClassLevelId(const ieDword isClass) const
 {
 	if (isClass >= ISCLASSES)
 		return 0;
 
 	//return iwd2 value if appropriate
 	if (creVersion == CREVersion::V2_2)
-		return BaseStats[levelslotsiwd2[isClass]];
+		return levelslotsiwd2[isClass];
 
 	//only works with PC's
 	ieDword classID = BaseStats[IE_CLASS] - 1;
@@ -10779,6 +10789,16 @@ ieDword Actor::GetClassLevel(const ieDword isClass) const
 		//being searched for, return 0
 		if (IsDualInactive() && ((Modified[IE_MC_FLAGS] & MC_WAS_ANY) == (ieDword) mcwasflags[isClass]))
 			return 0;
+	}
+	return levelStat;
+}
+
+//lowlevel internal function, isclass is NOT the class id, but an internal index
+ieDword Actor::GetClassLevel(const ieDword isClass) const
+{
+	ieDword levelStat = GetClassLevelId(isClass);
+	if (!levelStat) {
+		return 0;
 	}
 	return BaseStats[levelStat];
 }
