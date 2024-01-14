@@ -4882,7 +4882,8 @@ int fx_find_traps(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	// print("fx_find_traps(%2d)", fx->Opcode);
 	//reveal trapped containers, doors, triggers that are in the visible range
 	ieDword id = target->GetGlobalID();
-	ieDword range = target->GetVisualRange() / 2;
+	const auto visualRange = target->GetVisualRange();
+	const auto range = core->GetDictionary().Get("Larger Trapfinding Range", 0) ? visualRange : visualRange / 2;
 	ieDword skill;
 	ieDword diSkill = 9999;
 	bool detecttraps = true;
@@ -4929,7 +4930,7 @@ int fx_find_traps(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 
 	// detect illusions?
 	if (diSkill != 9999) {
-		ieDword diRange = std::min(15U, range); // in case we were blinded; value a guess
+		ieDword diRange = std::min(15U, visualRange / 2); // in case we were blinded; value a guess
 		int flags = GA_NO_DEAD | GA_NO_UNSCHEDULED | GA_NO_ALLY | GA_NO_SELF;
 		auto neighbours = map->GetAllActorsInRadius(target->Pos, flags, diRange, target);
 		for (const auto& neighbour : neighbours) {
