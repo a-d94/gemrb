@@ -1487,8 +1487,9 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 	ieDword strengthFlags = hittingHeader->RechargeFlags;
 	if (hittingHeader->AttackType == ITEM_AT_PROJECTILE) ranged = true; // throwing weapon
 
+	const bool noBackstabRestrictions = core->GetDictionary().Get("All Weapons Backstab", 0);
 	if (ranged) {
-		wi.backstabbing = hittingHeader->RechargeFlags & IE_ITEM_BACKSTAB;
+		wi.backstabbing = noBackstabRestrictions || (hittingHeader->RechargeFlags & IE_ITEM_BACKSTAB);
 		wi.wflags = WEAPON_RANGED;
 
 		// deal with data we need to use from the launcher
@@ -1530,7 +1531,7 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 
 		// any melee weapon usable by a single class thief is game (UAI does not affect this)
 		// but also check a bit in the recharge flags (modder extension)
-		wi.backstabbing = !(item->UsabilityBitmask & 0x400000) || (hittingHeader->RechargeFlags & IE_ITEM_BACKSTAB);
+		wi.backstabbing = noBackstabRestrictions || !(item->UsabilityBitmask & 0x400000) || (hittingHeader->RechargeFlags & IE_ITEM_BACKSTAB);
 		wi.range = hittingHeader->Range + 1;
 		if (IWD2) {
 			// iwd2 doesn't set the usability mask

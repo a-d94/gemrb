@@ -101,6 +101,7 @@ struct ConfigCache {
 	ieDword warCries = 1;
 	ieDword critHitShake = 1;
 	ieDword preferSneakAttack = 0;
+	bool strengthBackstab = false;
 	Difficulty gameDifficulty = Difficulty::Core;
 	ieDword noExtraDifficultyDmg = 0;
 	ieDword storyMode = 0;
@@ -1587,6 +1588,7 @@ GEM_EXPORT void UpdateActorConfig()
 	CFGCache.footstepSnds = core->GetDictionary().Get("Footsteps", 1);
 	CFGCache.warCries = core->GetDictionary().Get("Attack Sounds", 1);
 	CFGCache.preferSneakAttack = core->GetDictionary().Get("3E Thief Sneak Attack", 0);
+	CFGCache.strengthBackstab = core->GetDictionary().Get("Strength Backstab", 0);
 
 	//Handle Game Difficulty and Nightmare Mode
 	// iwd2 had it saved in the GAM, iwd1 only relied on the ini value
@@ -9670,6 +9672,9 @@ void Actor::ModifyWeaponDamage(const WeaponInfo& wi, Actor* target, int& damage,
 	int extraDamage = 0; // damage unaffected by the critical multiplier
 	int level = static_cast<int>(GetXPLevel(false));
 
+	const bool strengthBackstab = CFGCache.strengthBackstab && !third && !CFGCache.preferSneakAttack && multiplier > 1;
+	if (strengthBackstab) damage += WeaponDamageBonus(wi);
+
 	if (third) {
 		// 3ed sneak attack
 		if (multiplier > 0) {
@@ -9713,7 +9718,7 @@ void Actor::ModifyWeaponDamage(const WeaponInfo& wi, Actor* target, int& damage,
 		}
 	}
 
-	damage += WeaponDamageBonus(wi);
+	if (!strengthBackstab) damage += WeaponDamageBonus(wi);
 
 	if (weaponImmunity) {
 		//'my weapon has no effect'
