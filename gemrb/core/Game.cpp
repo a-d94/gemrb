@@ -775,9 +775,6 @@ int Game::DelMap(unsigned int index, int forced)
 		}
 	}
 
-	// this check must be the last, because
-	// after PurgeActors you cannot keep the area in memory
-	// Or the queues should be regenerated!
 	if (!map->CanFree()) {
 		return 1;
 	}

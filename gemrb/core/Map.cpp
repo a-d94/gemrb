@@ -447,7 +447,7 @@ void Map::UpdateScripts()
 	// to work ok anyway in my testing - if you change it you probably
 	// also want to change the actor updating code below so it doesn't
 	// add new actions while we are trying to get rid of the area!)
-	if (!has_pcs && !(MasterArea && !actors.empty()) /*&& !CanFree()*/) {
+	if (!has_pcs && !(MasterArea && !actors.empty()) && CanFree()) {
 		return;
 	}
 
@@ -2569,8 +2569,7 @@ void Map::RemoveActor(Actor* actor)
 	Log(WARNING, "Map", "RemoveActor: actor not found?");
 }
 
-//returns true if none of the partymembers are on the map
-//and noone is trying to follow the party out
+// Returns true when the area can be unloaded without interrupting pursuit.
 bool Map::CanFree() const
 {
 	for (const auto& actor : actors) {
@@ -2601,7 +2600,7 @@ bool Map::CanFree() const
 			return false;
 		}
 	}
-	return true;
+	return !core->GetGame()->CombatCounter;
 }
 
 std::string Map::dump(bool show_actors) const

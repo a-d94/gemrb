@@ -1420,8 +1420,7 @@ void MoveBetweenAreasCore(Actor* actor, const ResRef& area, const Point& positio
 
 //repeat movement, until goal isn't reached
 //if int0parameter is !=0, then it will try only x times
-// for this family of actions, familiars cannot walk through a transition (that's flagged to allow NPCs to pass)
-// ... but we don't check areas/chasing here anyway
+// Familiars cannot walk through transitions flagged to allow NPCs to pass.
 void MoveToObjectCore(Scriptable* Sender, Holder<Action> parameters, ieDword flags, bool untilsee)
 {
 	Actor* actor = Scriptable::As<Actor>(Sender);
@@ -1434,24 +1433,37 @@ void MoveToObjectCore(Scriptable* Sender, Holder<Action> parameters, ieDword fla
 		Sender->ReleaseCurrentAction();
 		return;
 	}
+	const Map* myarea = Sender->GetCurrentArea();
+	const Map* hisarea = target->GetCurrentArea();
+	const bool crossing = hisarea && hisarea != myarea;
+	if (crossing) {
+		target = actor->GetBase(IE_EA) != EA_FAMILIAR && myarea ? myarea->GetTileMap()->GetTravelTo(hisarea->GetScriptRef()) : nullptr;
 
-	// avoid repeated expensive pathfinding; eg. the fighter2 bg1 script will keep the actor close to the protagonist
-	if (target->GetCurrentArea() != Sender->GetCurrentArea()) {
-		Sender->ReleaseCurrentAction();
-		return;
+		if (!target) {
+			Log(WARNING, "GameScript", "MoveToObject failed to find an exit");
+			Sender->ReleaseCurrentAction();
+			return;
+		}
+		actor->UseExit(target->GetGlobalID());
+	} else {
+		actor->UseExit(0);
+		if (hisarea != myarea) {
+			Sender->ReleaseCurrentAction();
+			return;
+		}
 	}
 
 	Point dest = target->Pos + parameters->pointParameter; // MoveToObjectOffset adds an offset
 	if (target->Type == ST_TRIGGER && static_cast<const InfoPoint*>(target)->GetUsePoint()) {
 		dest = static_cast<const InfoPoint*>(target)->UsePoint;
 	}
-	if (untilsee && CanSee(actor, target, true, 0, true)) {
+	if (!crossing && untilsee && CanSee(actor, target, true, 0, true)) {
 		Sender->objects.LastSeen = target->GetGlobalID();
 		Sender->ReleaseCurrentAction();
 		actor->ClearPath(true);
 		return;
 	} else {
-		if (PersonalDistance(actor, target) < MAX_OPERATING_DISTANCE) {
+		if (!crossing && PersonalDistance(actor, target) < MAX_OPERATING_DISTANCE) {
 			if (flags & IF_NOINT) {
 				actor->Interrupt();
 			}
