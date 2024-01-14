@@ -99,10 +99,13 @@ strret_t DataStream::ReadSize(class Size& s)
 strret_t DataStream::ReadRegion(Region& r, bool asPoints)
 {
 	strret_t ret = ReadPoint(r.origin);
-	ret += ReadSize(r.size);
 	if (asPoints) { // size is really the "max" coord
-		r.w -= r.x;
-		r.h -= r.y;
+		Point max;
+		ret += ReadPoint(max);
+		r.w = max.x - r.x;
+		r.h = max.y - r.y;
+	} else {
+		ret += ReadSize(r.size);
 	}
 	return ret;
 }

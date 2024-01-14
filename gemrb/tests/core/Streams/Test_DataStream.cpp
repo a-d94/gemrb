@@ -129,6 +129,19 @@ TEST_P(DataStreamReadingTest, ReadRegionAsPoints)
 	EXPECT_EQ(r, expected);
 }
 
+TEST(DataStreamReadingTest, ReadsSignedRegionCorners)
+{
+	// Corners (-20, -30) and (-10, -5) as little-endian signed words.
+	constexpr uint8_t bytes[] = { 0xec, 0xff, 0xe2, 0xff, 0xf6, 0xff, 0xfb, 0xff };
+	MemoryStream stream { "", malloc(sizeof(bytes)), sizeof(bytes) };
+	ASSERT_EQ(stream.Write(bytes, sizeof(bytes)), sizeof(bytes));
+	stream.Seek(0, GEM_STREAM_START);
+
+	Region region;
+	EXPECT_EQ(stream.ReadRegion(region, true), 8);
+	EXPECT_EQ(region, (Region { -20, -30, 10, 25 }));
+}
+
 TEST_P(DataStreamReadingTest, ReadLine)
 {
 	stream->Seek(26, GEM_STREAM_START);
