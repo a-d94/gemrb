@@ -7764,21 +7764,20 @@ void Actor::ModifyDamage(Scriptable* hitter, int& damage, int& resisted, int dam
 		weaponEnchantment = attacker->weaponInfo[attacker->usedLeftHand].enchantment;
 	}
 
-	// only check stone skins if damage type is physical
 	// DAMAGE_CRUSHING is 0, so we can't AND with it to check for its presence
 	int stoneskinTypes = DAMAGE_PIERCING | DAMAGE_SLASHING | DAMAGE_MISSILE;
 	if (third) {
 		stoneskinTypes |= DAMAGE_PIERCINGMISSILE | DAMAGE_CRUSHINGMISSILE;
 	}
-	if (!(damagetype & ~stoneskinTypes)) {
-		int stoneskins = Modified[IE_STONESKINS];
-		if (stoneskins) {
-			//pst style damage soaking from cloak of warding
-			damage = fxqueue.DecreaseParam3OfEffect(fx_cloak_ref, damage, 0);
-			if (!damage) {
-				return;
-			}
+	int stoneskins = Modified[IE_STONESKINS];
+	// Unlike stoneskin, the PST cloak can also soak magic damage.
+	if (stoneskins && !(damagetype & ~(stoneskinTypes | DAMAGE_MAGIC))) {
+		damage = fxqueue.DecreaseParam3OfEffect(fx_cloak_ref, damage, 0);
+		if (!damage) return;
+	}
 
+	if (!(damagetype & ~stoneskinTypes)) {
+		if (stoneskins) {
 			fxqueue.DecreaseParam1OfEffect(fx_stoneskin_ref, 1);
 			fxqueue.DecreaseParam1OfEffect(fx_aegis_ref, 1);
 
