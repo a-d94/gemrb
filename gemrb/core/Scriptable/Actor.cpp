@@ -2169,11 +2169,12 @@ static void InitActorTables()
 		TableMgr::index_t rows = tm->GetRowCount();
 
 		for (TableMgr::index_t i = 0; i < rows; i++) {
-			int row = tm->QueryFieldSigned<int>(i, 0);
+			const int row = tm->QueryFieldSigned<int>(i, 0);
 			if (row < 0 || row >= int(Verbal::count)) continue;
-			Verbal value = EnumIndex<Verbal>(tm->QueryFieldUnsigned<under_t<Verbal>>(i, 1));
-			if (value >= Verbal::count) continue;
-			VCMap[row] = value;
+			const int value = tm->QueryFieldSigned<int>(i, 1);
+			if (value < 0) continue;
+			// Out-of-range mappings explicitly disable this verbal constant.
+			VCMap[row] = value < int(Verbal::count) ? Verbal(value) : Verbal::count;
 		}
 	}
 
@@ -3608,6 +3609,7 @@ bool Actor::VerbalConstant(Verbal start, int count, int flags) const
 {
 	assert(count > 0);
 	start = VCMap[start];
+	if (start == Verbal::count) return false;
 	if (start != Verbal::Die) {
 		//can't talk when dead
 		if (Modified[IE_STATE_ID] & (STATE_CANTLISTEN)) return false;
