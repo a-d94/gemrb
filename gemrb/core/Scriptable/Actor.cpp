@@ -11163,19 +11163,18 @@ bool Actor::TryToHide()
 
 	// check for disabled dualclassed thieves (not sure if we need it)
 
-	bool seen = SeeAnyOne(true, true);
+	// Shadowdancers can hide in plain sight even when observed.
+	const bool shadow = GetThiefLevel() && (BaseStats[IE_KIT] & 0xFFFFBFFF) == 0x21;
+	if (!shadow && SeeAnyOne(true, true)) {
+		HideFailed(this, 1);
+		return false;
+	}
 
 	stat_t skill;
 	if (core->HasFeature(GFFlags::HAS_HIDE_IN_SHADOWS)) {
 		skill = (GetStat(IE_HIDEINSHADOWS) + GetStat(IE_STEALTH)) / 2;
 	} else {
 		skill = GetStat(IE_STEALTH);
-	}
-
-	// hide in plain sight: a shadowdancer may hide in shadows even while being observed
-	bool shadow = GetThiefLevel() && (BaseStats[IE_KIT] & 0xFFFFBFFF) == 0x21;
-	if (seen && !shadow) {
-		HideFailed(this, 1);
 	}
 
 	const Game* game = core->GetGame();
