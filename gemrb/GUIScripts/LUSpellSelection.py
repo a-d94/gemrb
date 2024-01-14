@@ -22,6 +22,7 @@ DoneButton = 0			# << done/next button
 SpellsTextArea = 0		# << spell description area
 SpellsSelectPointsLeft = [0]*9	# << spell selections left per level
 Spells = [0]*9			# << spells learnable per level
+RepickableLevels = {}		# << spells already known and eligible for replacement, by level
 SpellBook = []			# << array containing all the spell indexes to learn
 ButtonCount = 24		# number of spell slots in the window
 MemoBook = [0]*ButtonCount			# array containing all the spell indexes to memorize
@@ -54,7 +55,7 @@ def OpenSpellsWindow (actor, table, level, diff, kit=0, gen=0, recommend=True, b
 	recommend is used in bg2 for spell recommendation / autopick."""
 
 	global SpellsWindow, DoneButton, SpellsSelectPointsLeft, Spells, chargen, SpellPointsLeftLabel
-	global SpellsTextArea, SpellBook, SpellLevel, pc, SpellStart, BonusPoints
+	global SpellsTextArea, SpellBook, SpellLevel, pc, SpellStart, BonusPoints, MemoBook
 	global KitMask, EnhanceGUI, Memorization, SpellBookType, SpellsPickButton, ButtonCount, Class
 	global NewScrollBarID
 
@@ -65,6 +66,9 @@ def OpenSpellsWindow (actor, table, level, diff, kit=0, gen=0, recommend=True, b
 	# save our pc
 	pc = actor
 	chargen = gen
+	RepickableLevels.clear()
+	sorcerer = booktype == IE_IWD2_SPELL_SORCERER if IWD2 else table.upper() in ("MXSPLSOR", "MXSPLSRC")
+	repick = not chargen and sorcerer and GemRB.GetVar ("Sorcerers can repick spells")
 
 	# this ensures compatibility with chargen, sorc, and dual-classing
 	if kit == 0:
@@ -176,7 +180,7 @@ def OpenSpellsWindow (actor, table, level, diff, kit=0, gen=0, recommend=True, b
 		PreviousPoints = SpellLearnTable.GetValue (str(level - diff), str(i + 1), GTV_INT)
 		SpellsSelectPointsLeft[i] = SpellLearnTable.GetValue (str(level), str(i + 1), GTV_INT) - PreviousPoints
 
-		if SpellsSelectPointsLeft[i] <= 0:
+		if SpellsSelectPointsLeft[i] <= 0 and not (repick and PreviousPoints > 0):
 			continue
 		elif chargen and KitMask != 0x4000 and (not IWD2 or SpellBookType == IE_IWD2_SPELL_WIZARD):
 			# specialists get an extra spell per level
@@ -193,25 +197,33 @@ def OpenSpellsWindow (actor, table, level, diff, kit=0, gen=0, recommend=True, b
 		# get all the spells of the given level
 		Spells[i] = Spellbook.GetMageSpells (KitMask, GemRB.GetPlayerStat (pc, IE_ALIGNMENT), i+1, Class)
 
-		# dump all the spells we already know
-		NumDeleted = 0
-		for j in range (len (Spells[i])):
-			CurrentIndex = j - NumDeleted # this ensure we don't go out of range
-			if Spellbook.HasSpell (pc, SpellBookType, i, Spells[i][CurrentIndex][0]) >= 0:
-				del Spells[i][CurrentIndex]
-				NumDeleted += 1
+		if repick:
+			known = {GemRB.GetKnownSpell (pc, SpellBookType, i, j)["SpellResRef"].upper()
+			         for j in range (GemRB.GetKnownSpellsCount (pc, SpellBookType, i))}
+			# Keep any spells no longer offered by the learning table or barred by a kit.
+			Spells[i] = [spell for spell in Spells[i] if spell[1]]
+			available = {spell[0].upper() for spell in Spells[i]}
+			replaceable = known & available
+			SpellsSelectPointsLeft[i] = min (max (0, SpellsSelectPointsLeft[i]), len (available - known))
+			if not replaceable and not SpellsSelectPointsLeft[i]:
+				continue
+			RepickableLevels[i] = replaceable
+		else:
+			Spells[i] = [spell for spell in Spells[i]
+			             if Spellbook.HasSpell (pc, SpellBookType, i, spell[0]) < 0]
 
 		# display these spells if it's the first non-zero level
 		if AlreadyShown == 0:
 			# save the level and spellbook data
 			SpellLevel = i
-			SpellBook = [0]*len(Spells[i])
+			SpellBook = LearningSelections (i)
 
 			ScrollBar = SpellsWindow.GetControl (NewScrollBarID)
 			UpdateScrollBar (ScrollBar, len (Spells[i]))
 
 			# show our spells
 			ShowSpells ()
+			DoneButton.SetDisabled (SpellsSelectPointsLeft[i] > 0)
 			AlreadyShown = 1
 
 	# no new spells?
@@ -229,6 +241,53 @@ def OpenSpellsWindow (actor, table, level, diff, kit=0, gen=0, recommend=True, b
 		SpellsWindow.ShowModal (MODAL_SHADOW_GRAY)
 
 	return
+
+def LearningSelections (level):
+	known = RepickableLevels.get (level)
+	if known is None:
+		return [0]*len (Spells[level])
+	return [spell[0].upper() in known for spell in Spells[level]]
+
+def ApplySorcererSelections (level, spellBookType):
+	known = RepickableLevels[level]
+	picked = {spell[0].upper(): spell[0] for spell, selected in zip (Spells[level], SpellBook) if selected}
+	new = [spell for key, spell in picked.items() if key not in known]
+	forget = known - picked.keys()
+	if not new and not forget:
+		return True
+
+	# Each known spell has a copy of the shared slot pool. Preserve the usable
+	# count for newly learned spells instead of recharging the character.
+	count = GemRB.GetMemorizedSpellsCount (pc, SpellBookType, level, False)
+	remaining = 0
+	if count:
+		first = GemRB.GetMemorizedSpell (pc, SpellBookType, level, 0)
+		remaining = bool (first["Flags"])
+		for i in range (1, count):
+			spell = GemRB.GetMemorizedSpell (pc, SpellBookType, level, i)
+			if spell["SpellResRef"] == first["SpellResRef"] and spell["Flags"]:
+				remaining += 1
+
+	learned = []
+	for spell in new:
+		if GemRB.LearnSpell (pc, spell, 0, spellBookType) != 0:
+			# Don't remove the original spells if their replacement failed.
+			for added in learned:
+				idx = Spellbook.HasSpell (pc, SpellBookType, level, added)
+				GemRB.RemoveSpell (pc, SpellBookType, level, idx)
+			return False
+		learned.append (spell)
+
+	for spell in forget:
+		idx = Spellbook.HasSpell (pc, SpellBookType, level, spell)
+		GemRB.RemoveSpell (pc, SpellBookType, level, idx)
+
+	slots = GemRB.GetMemorizableSpellsCount (pc, SpellBookType, level)
+	for spell in learned:
+		idx = Spellbook.HasSpell (pc, SpellBookType, level, spell)
+		for slot in range (slots):
+			GemRB.MemorizeSpell (pc, SpellBookType, level, idx, slot < remaining)
+	return True
 
 def UpdateScrollBar (ScrollBar, SpellCount):
 	if not ScrollBar:
@@ -270,25 +329,29 @@ def SpellsDonePress ():
 	# save all the spells
 	if not Memorization:
 		sbt = SpellBookType if IWD2 else -1
-		for i in range (len (Spells[SpellLevel])):
-			if SpellBook[i]: # we need to learn this spell
-				GemRB.LearnSpell (pc, Spells[SpellLevel][i][0], 0, sbt)
+		if SpellLevel in RepickableLevels:
+			if not ApplySorcererSelections (SpellLevel, sbt):
+				return
+		else:
+			for i in range (len (Spells[SpellLevel])):
+				if SpellBook[i]:
+					GemRB.LearnSpell (pc, Spells[SpellLevel][i][0], 0, sbt)
 
 		# check to see if we need to update again
 		for i in range (SpellLevel+1, 9):
-			if SpellsSelectPointsLeft[i] > 0:
+			if SpellsSelectPointsLeft[i] > 0 or i in RepickableLevels:
 				# reset the variables
 				GemRB.SetVar ("SpellTopIndex", 0)
 				SpellLevel = i
 				if not (chargen and GameCheck.IsBG1()):
-					SpellBook = [0]*len(Spells[i])
+					SpellBook = LearningSelections (i)
 
 				ScrollBar = SpellsWindow.GetControl (NewScrollBarID)
 				UpdateScrollBar (ScrollBar, len (Spells[i]))
 
 				# show the spells and set the done button to off
 				ShowSpells ()
-				DoneButton.SetDisabled(True)
+				DoneButton.SetDisabled (SpellsSelectPointsLeft[i] > 0)
 				return
 
 		# bg1 lets you memorize spells too (iwd too, but it does it by itself)
