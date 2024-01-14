@@ -638,7 +638,7 @@ def TypeSetStats (stats, pc, recolor = False):
 				if base == stat:
 					res.append (baseStr)
 				else:
-					res.append (baseStr + " (" + str(stat - base) + ")")
+					res.append (f"{baseStr} ({stat - base:+d})")
 			elif stattype == 'x': # x character before value
 				res.append (GemRB.GetString (strref) + ': x' + str (val))
 			elif stattype == 'a': # value (portrait icon) + string
