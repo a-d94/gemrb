@@ -7,6 +7,7 @@
 #include "defsounds.h"
 #include "ie_stats.h"
 
+#include "Debug.h"
 #include "Interface.h"
 #include "Map.h"
 
@@ -187,8 +188,13 @@ bool Highlightable::TryPickLock(Actor* actor, ieWord lockDifficulty, ieStrRef cu
 		} else {
 			stat *= 7; // convert to percent (magic 7 is from RE)
 			int dexmod = actor->GetAbilityBonus(IE_DEX);
+			if (core->GetDictionary().Get("Dexterity modifies IWD2 lockpicking", 0)) stat += dexmod;
 			displaymsg->DisplayRollStringName(ieStrRef::ROLL11, GUIColors::LIGHTGREY, actor, stat - dexmod, lockDifficulty, dexmod);
 		}
+	} else if (Type == ST_DOOR && core->GetDictionary().Get("Alternate thief skill rolls", 0)) {
+		const int roll = actor->LuckyRoll(1, 10, 0);
+		stat += roll - 1;
+		if (InDebugMode(DebugMode::THIEVING)) Log(DEBUG, "Door", "Lockpicking: roll {}, total {}, DC {}", roll, stat, lockDifficulty);
 	}
 	if (stat < (int) lockDifficulty) {
 		displaymsg->DisplayMsgAtLocation(HCStrings::LockpickFailed, FT_ANY, actor, actor, GUIColors::XPCHANGE);
@@ -284,12 +290,16 @@ void Highlightable::TryDisarm(Actor* actor)
 		if (skill == 0) { // a trained skill
 			trapDC = 100;
 		}
+	} else if (core->GetDictionary().Get("Alternate thief skill rolls", 0)) {
+		roll = actor->LuckyRoll(1, 10, 0);
+		bonus = -1;
 	} else {
 		roll = core->Roll(1, skill / 2, 0);
 		skill /= 2;
 	}
 
 	int check = skill + roll + bonus;
+	if (InDebugMode(DebugMode::THIEVING)) Log(DEBUG, "Highlightable", "Disarming: skill {}, roll {}, bonus {}, total {}, DC {}", skill, roll, bonus, check, trapDC);
 	if (check > trapDC) {
 		AddTrigger(TriggerEntry(trigger_disarmed, actor->GetGlobalID()));
 		// trap removed

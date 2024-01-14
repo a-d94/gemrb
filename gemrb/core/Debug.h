@@ -22,6 +22,7 @@ enum class DebugMode : uint32_t {
 	TEXT = 256,
 	PATHFINDER = 512,
 	PROJECTILES = 1024,
+	THIEVING = 2048,
 };
 
 bool InDebugMode(DebugMode modes) noexcept;

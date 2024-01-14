@@ -17,6 +17,7 @@
 #include "voodooconst.h"
 
 #include "DataFileMgr.h"
+#include "Debug.h"
 #include "DialogHandler.h" // checking for dialog
 #include "DisplayMessage.h"
 #include "Game.h"
@@ -50,7 +51,7 @@ namespace GemRB {
 static const std::string blank;
 
 //configurable?
-const ieDword ref_lightness = 43;
+static constexpr int ref_lightness = 43;
 static constexpr Actor::stat_t MAX_FEATV = 4294967295U; // 1<<32-1 (used for the triple-stat feat handling)
 static constexpr ieWord IT_SCROLL = 11;
 static constexpr ieWord IT_WAND = 35;
@@ -11149,7 +11150,7 @@ bool Actor::TryToHide()
 		return TryToHideIWD2();
 	}
 
-	ieDword roll = 0;
+	int roll = 0;
 	if (third) {
 		roll = LuckyRoll(1, 20, GetArmorSkillPenalty(0));
 	} else {
@@ -11170,7 +11171,7 @@ bool Actor::TryToHide()
 		return false;
 	}
 
-	stat_t skill;
+	int skill;
 	if (core->HasFeature(GFFlags::HAS_HIDE_IN_SHADOWS)) {
 		skill = (GetStat(IE_HIDEINSHADOWS) + GetStat(IE_STEALTH)) / 2;
 	} else {
@@ -11179,11 +11180,11 @@ bool Actor::TryToHide()
 
 	const Game* game = core->GetGame();
 	// check how bright our spot is
-	ieDword lightness = game->GetCurrentArea()->GetLightLevel(Pos); // 0-100
+	const int lightness = game->GetCurrentArea()->GetLightLevel(Pos); // 0-100
 	// seems to be the color overlay at midnight; lightness of a point with rgb (200, 100, 100)
 	// TODO: but our NightTint computes to a higher value, which one is bad?
-	ieDword light_diff = int((lightness - ref_lightness) * 100 / (100 - ref_lightness)) / 2;
-	ieDword chance = (100 - light_diff) * skill / 100;
+	const int light_diff = (lightness - ref_lightness) * 100 / (100 - ref_lightness) / 2;
+	int chance = (100 - light_diff) * skill / 100;
 
 	if (third) {
 		AutoTable creLight = gamedata->LoadTable("crelight", true);
@@ -11194,6 +11195,7 @@ bool Actor::TryToHide()
 		roll = roll + 1;
 	}
 
+	if (InDebugMode(DebugMode::THIEVING)) Log(DEBUG, "Actor", "Attempting hide: skill: {}, lightness: {}, light_diff: {}, chance: {}, roll: {}", skill, lightness, light_diff, chance, roll);
 	if (roll > chance) {
 		HideFailed(this, 0, skill, roll);
 		return false;
