@@ -340,6 +340,9 @@ int Game::LeaveParty(Actor* actor, bool returnCriticalItems)
 
 	SelectActor(actor, false, SELECT_NORMAL);
 	int slot = InParty(actor);
+	if (protagonist == ProtagonistMode::Yes && slot == 0) {
+		core->GetGUIScriptEngine()->RunFunction("GUIWORLD", "DeathWindow");
+	}
 	if (slot < 0) {
 		return slot;
 	}
