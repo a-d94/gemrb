@@ -1624,6 +1624,9 @@ int fx_current_hp_modifier(Scriptable* Owner, Actor* target, Effect* fx)
 
 	//current hp percent is relative to modified max hp
 	int type = fx->Parameter2 & 0xffff;
+	const bool reportHealing = type != MOD_ABSOLUTE && type != MOD_PERCENT && core->HasFeedback(FT_STATES) &&
+				   core->GetDictionary().Get("Extra combat feedback", 0);
+	const int64_t previousHP = reportHealing ? target->GetBase(IE_HITPOINTS) : 0;
 	switch (type) {
 		case MOD_ADDITIVE:
 		case MOD_ABSOLUTE:
@@ -1635,6 +1638,14 @@ int fx_current_hp_modifier(Scriptable* Owner, Actor* target, Effect* fx)
 		default: // lay on hands amount, wholeness of body, lathander's renewal
 			target->NewBase(IE_HITPOINTS, GetSpecialHealAmount(type, GetCasterObject()), MOD_ADDITIVE);
 			break;
+	}
+	const auto* gc = reportHealing ? core->GetGameControl() : nullptr;
+	if (reportHealing && (!gc || !gc->InDialog())) {
+		const int64_t recovered = target->GetBase(IE_HITPOINTS) - previousHP;
+		if (recovered > 0) {
+			const String feedback = recovered == 1 ? u"Healed 1 hit point." : fmt::format(u"Healed {} hit points.", recovered);
+			displaymsg->DisplayStringName(feedback, GUIColors::WHITE, target);
+		}
 	}
 	//never stay permanent
 	return FX_NOT_APPLIED;

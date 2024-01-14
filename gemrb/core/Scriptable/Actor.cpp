@@ -4357,6 +4357,7 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 		}
 	}
 
+	bool mirrorImage = false;
 	if (damage && (damagetype == DAMAGE_POISON || !(saveflags & SF_BYPASS_MIRROR_IMAGE))) {
 		int mirrorimages = Modified[IE_MIRRORIMAGES];
 		if (mirrorimages) {
@@ -4364,6 +4365,7 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 				fxqueue.DecreaseParam1OfEffect(fx_mirrorimage_ref, 1);
 				Modified[IE_MIRRORIMAGES]--;
 				damage = 0;
+				mirrorImage = true;
 			}
 		}
 	}
@@ -4415,12 +4417,13 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 	}
 
 	int resisted = 0;
+	const bool incomingHit = damage > 0;
 	if (damage) {
 		ModifyDamage(hitter, damage, resisted, damagetype);
 	}
 
 	if (!(specialFlags & DamageFlags::NoFeedback)) {
-		DisplayCombatFeedback(damage, resisted, damagetype, hitter);
+		DisplayCombatFeedback(damage, resisted, damagetype, hitter, mirrorImage, incomingHit && damage == 0 && resisted != DR_IMMUNE);
 	}
 
 	if (damage > 0) {
@@ -4594,12 +4597,22 @@ int Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, i
 	return damage;
 }
 
-void Actor::DisplayCombatFeedback(unsigned int damage, int resisted, int damagetype, const Scriptable* hitter)
+void Actor::DisplayCombatFeedback(int damage, int resisted, int damagetype, const Scriptable* hitter, bool mirrorImage, bool absorbed)
 {
-	// shortcircuit for disintegration, which wouldn't hit any of the below
-	if (damage == 0 && resisted == 0) return;
+	if (damage == 0 && resisted == 0 && !mirrorImage && !absorbed) return;
 	// skip in dialogs to avoid Saradush spam in non-pausing ones
-	if (core->GetGameControl()->InDialog()) return;
+	const auto* gc = core->GetGameControl();
+	if (gc && gc->InDialog()) return;
+
+	const bool extraFeedback = core->HasFeedback(FT_STATES) && core->GetDictionary().Get("Extra combat feedback", 0);
+	if (damage == 0 && resisted == 0) {
+		if (extraFeedback && mirrorImage) {
+			displaymsg->DisplayStringName(fmt::format(u"Hit an illusory copy of {}.", GetName()), GUIColors::WHITE, hitter ? hitter : this);
+		} else if (extraFeedback && absorbed) {
+			displaymsg->DisplayStringName(fmt::format(u"{} absorbed the attack.", GetName()), GUIColors::WHITE, this);
+		}
+		return;
+	}
 
 	const Actor* damager = Scriptable::As<Actor>(hitter);
 	bool detailed = false;
@@ -4660,6 +4673,11 @@ void Actor::DisplayCombatFeedback(unsigned int damage, int resisted, int damaget
 			String msg = core->GetString(HCStrings::Damage1, STRING_FLAGS::NONE);
 			String dmg = fmt::format(u" ({})", damage);
 			displaymsg->DisplayStringName(msg + dmg, GUIColors::WHITE, this);
+		} else if (extraFeedback && resisted != 0) {
+			const String feedback = resisted > 0
+				? fmt::format(u"Did {} damage to {} ({} damage resisted).", damage, GetName(), resisted)
+				: fmt::format(u"Did {} damage to {} ({} damage bonus).", damage, GetName(), -int64_t(resisted));
+			displaymsg->DisplayStringName(feedback, GUIColors::WHITE, hitter);
 		} else { //bg2
 			//<DAMAGER> did <AMOUNT> damage to <DAMAGEE>
 			tokens["DAMAGEE"] = GetName();
@@ -4683,8 +4701,15 @@ void Actor::DisplayCombatFeedback(unsigned int damage, int resisted, int damaget
 		} // else: other games don't display anything
 	} else if (resisted == DR_IMMUNE) {
 		Log(COMBAT, "Actor", "is immune to damage type: {}.\n", fmt::WideToChar { type_name });
-	} else {
-		// mirror image or stoneskin: no message
+	}
+
+	if (extraFeedback && damage < 0) {
+		const int64_t missingHP = int64_t(GetStat(IE_MAXHITPOINTS)) - GetBase(IE_HITPOINTS);
+		const int64_t recovered = std::min(-int64_t(damage), missingHP);
+		if (recovered > 0) {
+			const String feedback = recovered == 1 ? u"Healed 1 hit point." : fmt::format(u"Healed {} hit points.", recovered);
+			displaymsg->DisplayStringName(feedback, GUIColors::WHITE, this);
+		}
 	}
 
 hitsound:

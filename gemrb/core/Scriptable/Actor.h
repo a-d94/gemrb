@@ -776,7 +776,7 @@ public:
 	/* deals damage to this actor */
 	int Damage(int damage, int damagetype, Scriptable* hitter, int modtype = MOD_ADDITIVE, int critical = 0, int saveflags = 0, int specialFlags = 0);
 	/* displays the damage taken and other details (depends on the game type) */
-	void DisplayCombatFeedback(unsigned int damage, int resisted, int damagetype, const Scriptable* hitter);
+	void DisplayCombatFeedback(int damage, int resisted, int damagetype, const Scriptable* hitter, bool mirrorImage, bool absorbed);
 	/* play a random footstep sound */
 	void PlayWalkSound();
 	/* play the proper hit sound (in pst) */
