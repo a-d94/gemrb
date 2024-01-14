@@ -308,17 +308,15 @@ def SetupSpellIcons(Window, BookType, Start=0, Offset=0):
 		else:
 			Button.SetVarAssoc ("Spell", Spell['SpellIndex'])
 
-		# disable spells that should be cast from the inventory or can't be cast while silenced or ...
-		# see splspec.2da for all the reasons; silence is handled elsewhere
 		specialSpell = GemRB.CheckSpecialSpell(actor, Spell['SpellResRef'])
-		specialSpell = (specialSpell & SP_IDENTIFY) or ((specialSpell & SP_SURGE) and actionLevel == UAW_ALLMAGE)
-		if specialSpell & SP_SILENCE and Spell['HeaderFlags'] & 0x2000000: # SF_IGNORES_SILENCE
-			specialSpell ^= SP_SILENCE
+		blocked = (specialSpell & SP_IDENTIFY or
+			specialSpell & SP_SURGE and actionLevel == UAW_ALLMAGE or
+			specialSpell & SP_SILENCE and not (Spell['HeaderFlags'] & 0x2000000)) # SF_IGNORES_SILENCE
 
 		disabled = disabled_spellcasting & spellType
 		if disabled_spellcasting == 16: # class ("magical" spell in ee)
 			disabled = not (Spell["HeaderFlags"] & 0x4000) # SF_HLA
-		if specialSpell or disabled:
+		if blocked or disabled:
 			Button.SetState (IE_GUI_BUTTON_DISABLED)
 			Button.EnableBorder(1, 0)
 		else:
@@ -512,6 +510,28 @@ def GetIWD2Spells (kit, usability, level, baseClass = -1):
 
 	return spells
 
+def GetNumberedSpells (Book, Prefix, Level):
+	SpellsTable = GemRB.LoadTable ("spells")
+	# BGEE uses hidespl.2da instead of spells.2da limits.
+	HideSpellTable = GemRB.LoadTable ("hidespl", True, True)
+	SpellCount = 99 if HideSpellTable else SpellsTable.GetValue (Book, str(Level), GTV_INT)
+	SpecialSpellTable = None
+	if GameCheck.IsBG2() and GemRB.GetVar ("Expanded BG2 spell selection"):
+		Limit = 50 if Level <= (8 if Book == "MAGE" else 7) else 25 if Book == "MAGE" and Level == 9 else 0
+		SpellCount = max(SpellCount, Limit)
+		SpecialSpellTable = GemRB.LoadTable ("splspec")
+
+	for i in range(SpellCount):
+		SpellName = "%s%d%02d" % (Prefix, Level, i + 1)
+		if HideSpellTable and HideSpellTable.GetValue (SpellName, "IS_HIDDEN", GTV_INT):
+			continue
+		if SpecialSpellTable and SpecialSpellTable.GetRowIndex (SpellName) >= 0:
+			if SpecialSpellTable.GetValue (SpellName, "FLAGS", GTV_INT) & SP_HLA:
+				continue
+		Spell = GemRB.GetSpell (SpellName, 1)
+		if Spell is not None:
+			yield SpellName, Spell
+
 def GetMageSpells (Kit, Alignment, Level, baseClass = -1):
 	MageSpells = []
 	v = CommonTables.Aligns.FindValue (3, Alignment)
@@ -521,21 +541,7 @@ def GetMageSpells (Kit, Alignment, Level, baseClass = -1):
 	if GameCheck.IsIWD2():
 		return GetIWD2Spells (Kit, Usability, Level, baseClass)
 
-	SpellsTable = GemRB.LoadTable ("spells")
-	# bg2 didn't use spells.2da for this, even missing 8th and 9th level columns
-	# and then bgee added a table to unhardcode it instead of just fixing the data
-	HideSpellTable = GemRB.LoadTable ("hidespl", True, True)
-	SpellCount = SpellsTable.GetValue ("MAGE", str(Level), GTV_INT)
-	if HideSpellTable:
-		SpellCount = 99 # max for a two-char string
-	for i in range(SpellCount):
-		SpellName = "SPWI%d%02d"%(Level,i+1)
-		if HideSpellTable and HideSpellTable.GetValue (SpellName, "IS_HIDDEN", GTV_INT):
-			continue
-		ms = GemRB.GetSpell (SpellName, 1)
-		if ms == None:
-			continue
-
+	for SpellName, ms in GetNumberedSpells ("MAGE", "SPWI", Level):
 		SpellType = 1
 		if Usability & ms['SpellExclusion']:
 			SpellType = 0
@@ -602,18 +608,7 @@ def GetLearnablePriestSpells (Class, Alignment, Level, booktype=0):
 		spells = [e[0] for e in filter(lambda s: s[1], spells)] # skip disallowed spells
 		return spells
 
-	SpellsTable = GemRB.LoadTable ("spells")
-	HideSpellTable = GemRB.LoadTable ("hidespl", True, True) # see comment in GetMageSpells
-	SpellCount = SpellsTable.GetValue ("PRIEST", str (Level), GTV_INT)
-	if HideSpellTable:
-		SpellCount = 99 # max for a two-char string
-	for i in range(SpellCount):
-		SpellName = "SPPR%d%02d"%(Level,i+1)
-		if HideSpellTable and HideSpellTable.GetValue (SpellName, "IS_HIDDEN", GTV_INT):
-			continue
-		ms = GemRB.GetSpell(SpellName, 1)
-		if ms == None:
-			continue
+	for SpellName, ms in GetNumberedSpells ("PRIEST", "SPPR", Level):
 		if Class & ms['SpellDivine']:
 			continue
 		if Usability & ms['SpellExclusion']:

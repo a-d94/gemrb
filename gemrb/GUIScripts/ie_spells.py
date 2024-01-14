@@ -29,3 +29,4 @@ SP_HEAL_ALL = 16 # any healing spell that is cast upon rest at more than one tar
 SP_AREA     = 32 # any spell that requires their ability header targets changed to area (knock)
 SP_DEAD     = 64 # spells that can target dead actors despite their target type is 1 (pst)
 SP_NOCLONE  = 128 # any spell that shouldn't be copied to simulacra
+SP_HLA      = 256 # exclude from expanded BG2 level-up and character generation spell lists
