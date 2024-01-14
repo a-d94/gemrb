@@ -67,8 +67,10 @@ EffectQueue Item::GetEffectBlock(Scriptable* self, const Point& pos, int usage, 
 		fx.CasterLevel = casterLevel;
 		fx.CasterID = self->GetGlobalID();
 		if (usage >= 0) {
-			//this is not coming from the item header, but from the recharge flags
-			fx.SourceFlags = extHeaders[usage].RechargeFlags;
+			const auto& header = extHeaders[usage];
+			fx.SourceFlags = header.RechargeFlags;
+			fx.PrimaryType = header.PrimaryType;
+			fx.SecondaryType = header.SecondaryType;
 		} else {
 			fx.SourceFlags = 0;
 		}
