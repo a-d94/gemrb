@@ -3322,6 +3322,7 @@ bool Actor::GetSavingThrow(ieDword type, int modifier, const Effect* fx)
 	const Effect* sfx = fxqueue.HasEffect(fx_save_vs_school_bonus_ref);
 
 	if (!third) {
+		const int against = GetStat(savingThrows[type]);
 		ret += modifier + GetStat(IE_LUCK);
 
 		// also take any "vs school" bonus into account
@@ -3335,12 +3336,16 @@ bool Actor::GetSavingThrow(ieDword type, int modifier, const Effect* fx)
 			ret -= CheckVariable(nullptr, "Morte_Taunt", "GLOBAL");
 		}
 
-		bool success = ret >= (int) GetStat(savingThrows[type]);
+		const bool success = ret >= against;
 		// potentially display feedback, but do some rate limiting, since each effect in a spell ends up here
 		if (core->HasFeedback(FT_COMBAT) && success && (lastSave.prevType != type || lastSave.prevRoll != ret)) {
 			// "Save Vs Death" in all games except pst: "Save Vs. Death:"
 			String msg = core->GetString(HCStrings(ieDword(HCStrings::SaveSpell) + type));
-			msg += fmt::format(u" {}", ret);
+			if (core->GetDictionary().Get("Extra combat feedback", 0)) {
+				msg += fmt::format(u" {} vs {}", ret, against);
+			} else {
+				msg += fmt::format(u" {}", ret);
+			}
 			displaymsg->DisplayStringName(std::move(msg), GUIColors::WHITE, this);
 		}
 		lastSave.prevType = type;
