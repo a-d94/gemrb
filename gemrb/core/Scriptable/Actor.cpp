@@ -4131,7 +4131,9 @@ void Actor::DialogInterrupt() const
 void Actor::GetHit(int damage, bool killingBlow)
 {
 	const bool asleep = GetSafeStat(IE_STATE_ID) & STATE_SLEEP;
-	if (!asleep && !Immobile() && !(InternalFlags & IF_REALLYDIED) && !killingBlow) {
+	const auto stance = GetStance();
+	const bool prone = stance == IE_ANI_TWITCH || stance == IE_ANI_SLEEP;
+	if (!asleep && !prone && !Immobile() && !(InternalFlags & IF_REALLYDIED) && !killingBlow) {
 		SetStance(IE_ANI_DAMAGE);
 		static int beingHitCount = gamedata->GetVBData("BEING_HIT_COUNT");
 		if (!VerbalConstant(Verbal::Damage, beingHitCount)) {
