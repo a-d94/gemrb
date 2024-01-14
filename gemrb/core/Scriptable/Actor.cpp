@@ -2515,6 +2515,11 @@ Actor::stat_t Actor::ClampStat(unsigned int StatIndex, stat_t Value) const
 		return Value;
 	}
 
+	// Recover from hit-point overflow during character creation.
+	if (StatIndex == IE_HITPOINTS && static_cast<int>(Value) < -100 && core->GetGame()->GameTime <= 1) {
+		return BaseStats[IE_MAXHITPOINTS];
+	}
+
 	if (maximum_values[StatIndex] > 0) {
 		if ((signed) Value > 0 && Value > maximum_values[StatIndex]) {
 			Value = maximum_values[StatIndex];
