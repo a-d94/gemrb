@@ -5801,9 +5801,11 @@ void Actor::DestroySelf()
 
 bool Actor::CheckOnDeath()
 {
-	if (InternalFlags & IF_CLEANUP) {
-		return true;
-	}
+	const bool cleanup = InternalFlags & IF_CLEANUP;
+	const bool died = InternalFlags & IF_REALLYDIED;
+	const bool dead = BaseStats[IE_STATE_ID] & STATE_DEAD;
+	// Explicit removal still takes precedence for actors that have no death left to finalize.
+	if (cleanup && (!died || dead)) return true;
 
 	// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up
 	Game* game = core->GetGame();
@@ -5825,23 +5827,17 @@ bool Actor::CheckOnDeath()
 		ClearCurrentStanceAnims();
 	}
 
-	// FIXME
-	if (InternalFlags & IF_JUSTDIED || CurrentAction || GetNextAction() || GetStance() == IE_ANI_DIE) {
-		return false; //actor is currently dying, let him die first
-	}
-	if (!(InternalFlags & IF_REALLYDIED)) {
-		return false;
-	}
-	//don't mess with the already deceased
-	if (BaseStats[IE_STATE_ID] & STATE_DEAD) {
-		// delayed cleanup of chunked actors, see below
-		if (LastDamageType & DAMAGE_CHUNKING && Timers.removalTime < core->GetGame()->GameTime) return true;
-		return false;
+	// Run death finalization before explicit removal, but let the death action and animation finish.
+	if (InternalFlags & IF_JUSTDIED || CurrentAction || GetNextAction() || GetStance() == IE_ANI_DIE) return false;
+	if (!died) return false;
+	if (dead) {
+		// Delayed cleanup of chunked actors, see below.
+		return (LastDamageType & DAMAGE_CHUNKING) && Timers.removalTime < game->GameTime;
 	}
 	// don't destroy actors currently in a dialog
 	const GameControl* gc = core->GetGameControl();
 	if (gc && gc->dialoghandler->InDialog(this)) {
-		return false;
+		return cleanup;
 	}
 
 	ClearActions();
@@ -5908,7 +5904,7 @@ bool Actor::CheckOnDeath()
 		j += j;
 	}
 
-	if (disintegrated) return true;
+	if (disintegrated || cleanup) return true;
 
 	// party actors are never removed
 	// FIXME: even when chunking? Consider changing and adding fx_replace_creature-like handling
@@ -5930,7 +5926,6 @@ bool Actor::CheckOnDeath()
 	// bg2 ar0809 bodhi needs this if the pool is cleansed; her replacement to bat form uses a 1s delay
 	if (LastDamageType & DAMAGE_CHUNKING) {
 		Timers.removalTime = time + 2 * core->Time.defaultTicksPerSec;
-		return false;
 	}
 	return false;
 }
