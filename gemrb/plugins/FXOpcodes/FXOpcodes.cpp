@@ -3305,6 +3305,8 @@ int fx_cure_deaf_state(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
 // 0x52 SetAIScript
 int fx_set_ai_script(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
+	if (target->InParty) return FX_NOT_APPLIED;
+
 	// spin101 litany is supposed to sick enemies at Morte, but they didn't set the field ...
 	if (fx->Resource.IsEmpty() && fx->SourceRef == "spin101") {
 		fx->Resource = fx->SourceRef;
