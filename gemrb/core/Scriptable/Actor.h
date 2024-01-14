@@ -496,7 +496,6 @@ public:
 	AnimRef WeaponRef;
 	ieDword multiclass = 0;
 	bool GotLUFeedback = false;
-	int WMLevelMod = 0;
 
 	Point FollowOffset; //follow lastfollowed at this offset
 	bool Spawned = false; // has been created by a spawn point
@@ -552,6 +551,9 @@ private:
 	std::unique_ptr<Projectile> attackProjectile; // regular weapon payload projectile
 	bool secondround = false; // true every second round of attack
 	int attacksperround = 0;
+
+	int WMLevelMod = 0;
+	bool WMLevelModRolled = false;
 
 	/** paint the actor itself. Called internally by Draw() */
 	void DrawActorSprite(const Point& p, BlitFlags flags,
