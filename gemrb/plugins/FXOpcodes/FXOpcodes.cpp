@@ -4863,7 +4863,7 @@ int fx_find_traps(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 				skill = target->GetSkill(IE_SEARCH);
 				diSkill = skill * 7;
 			} else {
-				skill = target->GetStat(IE_TRAPS);
+				skill = target->GetSafeStat(IE_TRAPS);
 				diSkill = target->GetStat(IE_DETECTILLUSIONS);
 			}
 			break;
