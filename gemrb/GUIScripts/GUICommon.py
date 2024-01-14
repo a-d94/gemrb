@@ -555,6 +555,11 @@ def CanDualClass(actor):
 	if IsDualClassed (actor):
 		return 0
 
+	# somehow multiclassed
+	Multi = HasMultiClassBits (actor)
+	if Multi and Dual[0] == 0: # true multi class
+		return 1
+
 	DualClassTable = GemRB.LoadTable ("dualclas")
 	ClassName = GetClassRowName(actor)
 	KitIndex = GetKitIndex (actor)
