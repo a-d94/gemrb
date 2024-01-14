@@ -648,7 +648,7 @@ void Map::DoStepForActor(Actor* actor, ieDword time) const
 		return;
 	}
 
-	if (!(actor->GetBase(IE_STATE_ID) & STATE_CANTMOVE)) {
+	if (!(actor->GetStat(IE_STATE_ID) & STATE_CANTMOVE)) {
 		actor->DoStep(walkScale, time);
 	}
 }
