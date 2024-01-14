@@ -1903,6 +1903,19 @@ void Interface::GameLoop(void)
 	if (game) {
 		if (gc && !game->selected.empty()) {
 			gc->ChangeMap(GetFirstSelectedPC(true), false);
+		} else if (gc && !InCutSceneMode()) {
+			const Actor* first = game->FindPC(1);
+			if (first && first->AreaName != game->CurrentArea) {
+				const int partySize = game->GetPartySize(false);
+				bool partyInArea = false;
+				for (int i = 0; i < partySize; ++i) {
+					if (game->GetPC(i, false)->AreaName == game->CurrentArea) {
+						partyInArea = true;
+						break;
+					}
+				}
+				if (!partyInArea) gc->ChangeMap(first, false);
+			}
 		}
 		//in multi player (if we ever get to it), only the server must call this
 		if (do_update) {
