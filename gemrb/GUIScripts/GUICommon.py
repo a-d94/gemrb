@@ -423,7 +423,7 @@ def IsDualClassedDetailed (actor, verbose = True):
 
 	if KittedClassName == FirstClassName and KitIndex:
 		status = 1
-	elif KittedClassName == SecondClassName:
+	elif KittedClassName == SecondClassName and KitIndex:
 		status = 3
 	else:
 		status = 2
