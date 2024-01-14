@@ -102,6 +102,8 @@ struct ConfigCache {
 	ieDword critHitShake = 1;
 	ieDword preferSneakAttack = 0;
 	bool strengthBackstab = false;
+	bool classicImprovedInvisibility = false;
+	bool classicImprovedInvisibilitySaves = false;
 	Difficulty gameDifficulty = Difficulty::Core;
 	ieDword noExtraDifficultyDmg = 0;
 	ieDword storyMode = 0;
@@ -1589,6 +1591,13 @@ GEM_EXPORT void UpdateActorConfig()
 	CFGCache.warCries = core->GetDictionary().Get("Attack Sounds", 1);
 	CFGCache.preferSneakAttack = core->GetDictionary().Get("3E Thief Sneak Attack", 0);
 	CFGCache.strengthBackstab = core->GetDictionary().Get("Strength Backstab", 0);
+	CFGCache.classicImprovedInvisibility = core->GetDictionary().Get("Classic improved invisibility bonuses", 0) &&
+					     !core->HasFeature(GFFlags::HAS_EE_EFFECTS) &&
+					     !core->HasFeature(GFFlags::RULES_3ED) &&
+					     !core->HasFeature(GFFlags::PST_STATE_FLAGS);
+	// BG2 Fixpack supplies the saving throw bonuses through a separate spell.
+	CFGCache.classicImprovedInvisibilitySaves = CFGCache.classicImprovedInvisibility &&
+						  !gamedata->Exists("spwi405a", IE_SPL_CLASS_ID, true);
 
 	//Handle Game Difficulty and Nightmare Mode
 	// iwd2 had it saved in the GAM, iwd1 only relied on the ini value
@@ -2819,6 +2828,13 @@ void Actor::RefreshEffects(bool first, const stats_t& previous)
 	// FIXME: but the effects may reset this too and we shouldn't touch it in that case (flatfooted!)
 	// flatfooted by invisible attacker: this is handled by GetDefense and ok
 	AC.SetDexterityBonus(GetDexterityAC());
+
+	// Apply the bonus once per refresh, even if several effects grant improved invisibility.
+	if (CFGCache.classicImprovedInvisibilitySaves && (Modified[IE_STATE_ID] & STATE_INVIS2)) {
+		for (int stat = IE_SAVEVSDEATH; stat <= IE_SAVEVSSPELL; ++stat) {
+			Modified[stat] -= 4;
+		}
+	}
 
 	if (HasPlayerClass()) {
 		RefreshPCStats();
@@ -7334,7 +7350,9 @@ int Actor::GetDefense(int headerDamageType, ieDword wflags, const Actor* attacke
 
 	// are we invisible? Relevant for improved invisibility, perhaps also in iwd2
 	if (!third && IsInvisibleTo(attacker, 3)) {
-		defense += 4;
+		// In descending AC, a lower defense value makes the target harder to hit.
+		const bool classicBonus = CFGCache.classicImprovedInvisibility && (GetStat(IE_STATE_ID) & STATE_INVIS2);
+		defense += classicBonus && ReverseToHit ? -4 : 4;
 	}
 
 	// hardcoded pst dead truce and negative token bonuses
