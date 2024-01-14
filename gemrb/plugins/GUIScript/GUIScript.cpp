@@ -12148,11 +12148,11 @@ static PyObject* GemRB_GetCombatDetails(PyObject* /*self*/, PyObject* args)
 
 	PyObject* tohits = PyDict_New();
 	PyDict_SetItemString(tohits, "Total", DecRef(PyLong_FromLong, actor->ToHit.GetTotal()));
-	PyDict_SetItemString(tohits, "Base", DecRef(PyLong_FromLong, actor->ToHit.GetBase()));
+	PyDict_SetItemString(tohits, "Base", DecRef(PyLong_FromLong, actor->ToHit.GetBase() + actor->ToHit.GetFxBonus()));
 	PyDict_SetItemString(tohits, "Armor", DecRef(PyLong_FromLong, actor->ToHit.GetArmorBonus()));
 	PyDict_SetItemString(tohits, "Shield", DecRef(PyLong_FromLong, actor->ToHit.GetShieldBonus()));
 	PyDict_SetItemString(tohits, "Proficiency", DecRef(PyLong_FromLong, actor->ToHit.GetProficiencyBonus()));
-	PyDict_SetItemString(tohits, "Generic", DecRef(PyLong_FromLong, actor->ToHit.GetGenericBonus() + actor->ToHit.GetFxBonus()));
+	PyDict_SetItemString(tohits, "Generic", DecRef(PyLong_FromLong, actor->ToHit.GetGenericBonus()));
 	PyDict_SetItemString(tohits, "Ability", DecRef(PyLong_FromLong, actor->ToHit.GetAbilityBonus()));
 	PyDict_SetItemString(tohits, "Weapon", DecRef(PyLong_FromLong, actor->ToHit.GetWeaponBonus()));
 	PyDict_SetItemString(dict, "ToHitStats", tohits);
