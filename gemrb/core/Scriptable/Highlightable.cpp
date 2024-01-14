@@ -233,6 +233,8 @@ void Highlightable::DetectTrap(int skill, ieDword actorID)
 		int bonus = detective->GetAbilityBonus(IE_INT);
 		displaymsg->DisplayRollStringName(ieStrRef::ROLL13, GUIColors::LIGHTGREY, detective, skill - bonus, TrapDetectionDiff / 5, bonus);
 		check = skill * 7;
+	} else if (skill != 256 && core->GetDictionary().Get("Alternate thief skill rolls", 0)) {
+		check = skill + detective->LuckyRoll(1, 10, 0) - 1;
 	} else {
 		check = skill / 2 + core->Roll(1, skill / 2, 0);
 	}
