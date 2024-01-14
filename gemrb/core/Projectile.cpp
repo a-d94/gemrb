@@ -179,6 +179,7 @@ void Projectile::CreateIteration()
 	if (!(pro->ExtFlags & PEF_ITERATION)) return;
 	pro->SetEffectsCopy(effects, Pos);
 	pro->SetCaster(Caster, Level);
+	pro->decrementSpellLevel = false;
 	if (ExtFlags & PEF_CURVE) {
 		pro->bend = bend + 1;
 		pro->Speed = Speed; // fix the different speed of MAGICMIS.pro compared to SPMAGMIS.pro
@@ -186,9 +187,9 @@ void Projectile::CreateIteration()
 
 	Projectile* inserted;
 	if (FakeTarget) {
-		inserted = area->AddProjectile(std::move(pro), Pos, FakeTarget, true);
+		inserted = area->AddProjectile(std::move(pro), Pos, FakeTarget, true, OriginalTarget);
 	} else {
-		inserted = area->AddProjectile(std::move(pro), Pos, Target, false);
+		inserted = area->AddProjectile(std::move(pro), Pos, Target, false, OriginalTarget);
 	}
 	// added by fuzzie, to make magic missiles instant, maybe wrong place
 	inserted->Update();
@@ -337,46 +338,23 @@ void Projectile::Setup()
 	}
 }
 
-Actor* Projectile::GetTarget()
+Projectile::TargetImmunity Projectile::ResolveTargetImmunity()
 {
-	Actor* target;
+	if (!Target || !effects) return TargetImmunity::Accepted;
 
-	if (Target) {
-		target = area->GetActorByGlobalID(Target);
-		if (!target) return NULL;
-		Actor* original = area->GetActorByGlobalID(Caster);
-		if (!effects) {
-			return target;
-		}
-		if (original == target && !effects.HasHostileEffects()) {
-			effects.SetOwner(target);
-			return target;
-		}
+	Actor* target = area->GetActorByGlobalID(Target);
+	if (!target) return TargetImmunity::Blocked;
+	if (Caster == Target && !effects.HasHostileEffects()) return TargetImmunity::Accepted;
 
-		int res = effects.CheckImmunity(target);
-		//resisted
-		if (!res) {
-			return NULL;
-		}
-		if (res == -1) {
-			if (original) {
-				Target = original->GetGlobalID();
-				target = original;
-			} else {
-				Log(DEBUG, "Projectile", "GetTarget: caster not found, bailing out!");
-				return NULL;
-			}
-		}
-		effects.SetOwner(original);
-		return target;
-	} else {
-		Log(DEBUG, "Projectile", "GetTarget: Target not set or dummy, using caster!");
-	}
-	target = area->GetActorByGlobalID(Caster);
-	if (target) {
-		effects.SetOwner(target);
-	}
-	return target;
+	const int result = effects.CheckImmunity(target, OriginalTarget == Target, decrementSpellLevel);
+	if (result == 0) return TargetImmunity::Blocked;
+	if (result > 0) return TargetImmunity::Accepted;
+
+	const Actor* caster = area->GetActorByGlobalID(Caster);
+	if (!caster) return TargetImmunity::Blocked;
+	Caster = Target;
+	SetTarget(caster->GetGlobalID(), caster->GetGlobalID(), false);
+	return TargetImmunity::Reflected;
 }
 
 void Projectile::SetDelay(int delay)
@@ -434,7 +412,7 @@ void Projectile::Payload()
 	Scriptable* Owner;
 
 	if (Target) {
-		target = GetTarget();
+		target = area->GetActorByGlobalID(Target);
 	} else {
 		//the target will be the original caster
 		//in case of single point area target (dimension door)
@@ -485,7 +463,6 @@ void Projectile::Payload()
 			projQueue.AddAllEffects(target, Destination);
 		}
 	}
-
 	effects = EffectQueue();
 }
 
@@ -567,13 +544,24 @@ ProjectileState Projectile::GetNextTravelState()
 		return state;
 	}
 
+	if (state == ProjectileState::TRAVELLING) {
+		switch (ResolveTargetImmunity()) {
+			case TargetImmunity::Blocked:
+				effects = EffectQueue();
+				return ProjectileState::EXPIRED;
+			case TargetImmunity::Reflected:
+				return state;
+			case TargetImmunity::Accepted:
+				break;
+		}
+	}
+
 	//reached target, and explodes now
 	if (Extension) {
 		return EndTravel();
 	}
 
 	// there are no-effect projectiles, like missed arrows
-	// Payload can redirect the projectile in case of projectile reflection
 	if (state == ProjectileState::TRAVELLING) {
 		if (ExtFlags & PEF_DEFSPELL) {
 			ApplyDefault();
@@ -838,17 +826,19 @@ void Projectile::SetTarget(const Point& p)
 	NextTarget(p);
 }
 
-void Projectile::SetTarget(ieDword tar, bool fake)
+void Projectile::SetTarget(ieDword tar, ieDword originalTarget, bool fake)
 {
 	const Actor* target = nullptr;
 
 	if (fake) {
 		Target = 0;
 		FakeTarget = tar;
+		OriginalTarget = originalTarget;
 		return;
 	} else {
 		Target = tar;
 		target = area->GetActorByGlobalID(tar);
+		OriginalTarget = originalTarget;
 	}
 
 	if (!target) {
@@ -1082,7 +1072,7 @@ void Projectile::LineTarget(Path::const_iterator beg, Path::const_iterator end)
 				continue;
 			}
 
-			if (effects.CheckImmunity(target) <= 0) continue;
+			if (effects.CheckImmunity(target, false, decrementSpellLevel) <= 0) continue;
 
 			EffectQueue eff = effects;
 			eff.SetOwner(original);
@@ -1274,7 +1264,8 @@ void Projectile::SecondaryTarget()
 		pro->SetTarget(Pos);
 		//TODO:actually some of the splash projectiles are a good example of faketarget
 		//projectiles (that don't follow the target, but still hit)
-		area->AddProjectile(std::move(pro), Pos, targetID, false);
+		// A splash target was not the original target of the spell.
+		area->AddProjectile(std::move(pro), Pos, targetID, false, ieDword(-1));
 		fail = false;
 
 		//we already got one target affected in the AOE, this flag says
@@ -1324,7 +1315,7 @@ void Projectile::Update()
 
 	// recreate path if target has moved
 	if (Target) {
-		SetTarget(Target, false);
+		SetTarget(Target, OriginalTarget, false);
 	}
 
 	switch (state) {
@@ -1742,7 +1733,7 @@ ProjectileState Projectile::GetNextExplosionState()
 	//Line targets are actors between source and destination point
 	if (ExtFlags & PEF_LINE) {
 		if (Target) {
-			SetTarget(Target, false);
+			SetTarget(Target, OriginalTarget, false);
 		}
 		LineTarget();
 	}

@@ -8070,7 +8070,7 @@ void Actor::UpdateModalState(ieDword gameTime)
 void Actor::ApplyModal(const ResRef& modalSpell)
 {
 	unsigned int aoe = ModalStates[Modal.State].aoe_spell;
-	int level = Modal.State == MS_BATTLESONG ? GetBardLevel() : 0;
+	int level = Modal.State == Modal::BattleSong ? GetBardLevel() : 0;
 	if (aoe == 1) {
 		core->ApplySpellPoint(modalSpell, GetCurrentArea(), Pos, this, level);
 	} else if (aoe == 2) {

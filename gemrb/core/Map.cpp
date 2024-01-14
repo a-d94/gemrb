@@ -2449,11 +2449,11 @@ Projectile* Map::AddProjectile(std::unique_ptr<Projectile> pro)
 	return projectiles.insert(iter, std::move(pro))->get();
 }
 
-Projectile* Map::AddProjectile(std::unique_ptr<Projectile> pro, const Point& source, ieDword actorID, bool fake)
+Projectile* Map::AddProjectile(std::unique_ptr<Projectile> pro, const Point& source, ieDword actorID, bool fake, ieDword originalTarget)
 {
 	pro->MoveTo(this, source);
 	pro->SetupZPos();
-	pro->SetTarget(actorID, fake);
+	pro->SetTarget(actorID, originalTarget ? originalTarget : actorID, fake);
 	return AddProjectile(std::move(pro));
 }
 

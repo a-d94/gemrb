@@ -278,6 +278,8 @@ private:
 	int Level = 0; // the caster's level
 	ieDword Target = 0; // the globalID of target actor
 	ieDword FakeTarget = 0; // a globalID for target that isn't followed
+	ieDword OriginalTarget = 0;
+	bool decrementSpellLevel = true;
 	std::map<ieDword, uint32_t> lineTargets; // a list of PEF_LINE targets
 	ProjectileState state = ProjectileState::NEW;
 	//saved in area
@@ -308,7 +310,7 @@ public:
 	bool FailedIDS(const Actor* target) const;
 	bool IsWaitingForTrigger() const;
 	void SetState(ProjectileState newState) { state = newState; };
-	void SetTarget(ieDword t, bool fake);
+	void SetTarget(ieDword target, ieDword originalTarget, bool fake);
 	void SetTarget(const Point& p);
 	bool PointInRadius(const Point& p) const;
 	void Cleanup();
@@ -442,7 +444,8 @@ private:
 	//logic to resolve the explosion count (may be based on caster level)
 	int CalculateExplosionCount() const;
 
-	Actor* GetTarget();
+	enum class TargetImmunity { Blocked, Accepted, Reflected };
+	TargetImmunity ResolveTargetImmunity();
 	void NextTarget(const Point& p);
 	bool HasBeenHitRecently(ieDword targetID, uint32_t time) const;
 	void SetupPalette(const AnimArray&, Holder<Palette>& pal, const ieByte* gradients) const;
