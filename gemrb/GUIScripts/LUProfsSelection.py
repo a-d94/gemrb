@@ -178,7 +178,14 @@ def SetupProfsWindow (pc, proftype, window, callback, level1=[0,0,0], level2=[1,
 		Class = classid
 		ClassName = GUICommon.GetClassRowName (Class, "class")
 	elif IsDual[0]:
-		ClassName = IsDual[2]
+		Level = GemRB.GetPlayerStat (pc, IE_LEVEL)
+		Level2 = GemRB.GetPlayerStat (pc, IE_LEVEL2)
+		DualActive = Level2 > Level if GUICommon.IsDualSwap (pc) else Level > Level2
+		if DualActive:
+			Class = GemRB.GetPlayerStat (pc, IE_CLASS)
+			ClassName = GUICommon.GetClassRowName (Class, "class")
+		else:
+			ClassName = IsDual[2]
 	else:
 		Class = GemRB.GetPlayerStat (pc, IE_CLASS)
 		ClassName = GUICommon.GetClassRowName (Class, "class")
