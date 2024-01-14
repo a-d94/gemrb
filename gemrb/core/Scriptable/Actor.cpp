@@ -2655,10 +2655,9 @@ void Actor::CheckPuppet(Actor* puppet, ieDword type)
 
 	switch (type) {
 		case 1:
-			Modified[IE_STATE_ID] |= CFGCache.stateInvisible;
-			//also set the improved invisibility flag where available
-			if (!pstflags) {
-				Modified[IE_STATE_ID] |= STATE_INVIS2;
+			if (!core->GetDictionary().Get("Mislead uses timed invisibility", 0)) {
+				Modified[IE_STATE_ID] |= CFGCache.stateInvisible;
+				if (!pstflags) Modified[IE_STATE_ID] |= STATE_INVIS2;
 			}
 			break;
 		case 2:

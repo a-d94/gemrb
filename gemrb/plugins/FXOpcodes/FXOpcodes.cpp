@@ -1657,7 +1657,9 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	}
 
 	const bool base = fx->TimingMode == FX_DURATION_INSTANT_PERMANENT;
-	const bool adjustCurrent = fx->Parameter2 < 3 && fx->FirstApply && (base || !(fx->IsVariable & 1));
+	const bool useDelta = fx->Parameter2 < 3 && core->GetDictionary().Get("Max HP grants only the increase", 0);
+	const bool firstBonus = fx->FirstApply && !(fx->IsVariable & 1);
+	const bool adjustCurrent = useDelta && fx->FirstApply && (base || firstBonus);
 	const int oldMaxHP = adjustCurrent ? static_cast<int>(target->GetStat(IE_MAXHITPOINTS)) : 0;
 
 	switch (fx->Parameter2) {
@@ -1669,6 +1671,10 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 			} else {
 				STAT_ADD(IE_MAXHITPOINTS, fx->Parameter1);
 			}
+			if (!useDelta && fx->Parameter2 == 0 && (base || firstBonus)) {
+				BASE_ADD(IE_HITPOINTS, fx->Parameter1);
+				if (!base) fx->IsVariable |= 1;
+			}
 			break;
 		case 1: // with current hp bonus, but unimplemented in the original
 		case 4:
@@ -1677,12 +1683,21 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 			} else {
 				STAT_SET(IE_MAXHITPOINTS, fx->Parameter1);
 			}
+			if (!useDelta && fx->Parameter2 == 1 && firstBonus) {
+				BASE_ADD(IE_HITPOINTS, fx->Parameter1);
+				fx->IsVariable |= 1;
+			}
 			break;
 		case 2:
 			if (base) {
 				BASE_MUL(IE_MAXHITPOINTS, fx->Parameter1);
+				if (!useDelta) BASE_MUL(IE_HITPOINTS, fx->Parameter1);
 			} else {
 				target->NewStat(IE_MAXHITPOINTS, target->GetStat(IE_MAXHITPOINTS) * fx->Parameter1 / 100, MOD_ABSOLUTE);
+				if (!useDelta && firstBonus) {
+					target->NewBase(IE_HITPOINTS, target->GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100, MOD_ABSOLUTE);
+					fx->IsVariable |= 1;
+				}
 			}
 			break;
 		case 5: // no current hp bonus
@@ -4467,20 +4482,11 @@ int fx_force_visible(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
 	if (core->HasFeature(GFFlags::RULES_3ED)) { // see fx_set_invisible_state
 		target->fxqueue.RemoveAllEffectsWithParam(fx_set_invisible_state_ref, 2);
 	}
-
-	//fix the hiding puppet while mislead bug, by
-	if (target->GetSafeStat(IE_PUPPETTYPE) == 1) {
-		//hack target to use the plain type
+	if (!core->GetDictionary().Get("Mislead uses timed invisibility", 0) && target->GetSafeStat(IE_PUPPETTYPE) == 1) {
 		target->Modified[IE_PUPPETTYPE] = 0;
-
-		//go after the original puppetmarker in the puppet too
-		Actor* puppet = core->GetGame()->GetActorByGlobalID(target->GetSafeStat(IE_PUPPETID));
-		if (puppet) {
-			Effect* puppetmarker = puppet->fxqueue.HasEffect(fx_puppetmarker_ref);
-
-			//hack the puppet type to normal, where it doesn't grant invisibility
-			if (puppetmarker) {
-				puppetmarker->Parameter2 = 0;
+		if (Actor* puppet = core->GetGame()->GetActorByGlobalID(target->GetSafeStat(IE_PUPPETID))) {
+			if (Effect* marker = puppet->fxqueue.HasEffect(fx_puppetmarker_ref)) {
+				marker->Parameter2 = 0;
 			}
 		}
 	}
@@ -6863,15 +6869,23 @@ int fx_puppet_master(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 				// if the caster is inparty, the script is turned off by the AI disable flag
 				copy->SetScript(script, SCR_CLASS, target->InParty != 0);
 			}
+			if (core->GetDictionary().Get("Mislead uses timed invisibility", 0)) {
+				// EE's improved invisibility already applies normal invisibility.
+				if (!core->HasFeature(GFFlags::HAS_EE_EFFECTS)) {
+					newfx = EffectQueue::CreateEffectCopy(fx, fx_set_invisible_state_ref, 0, 0);
+					core->ApplyEffect(std::move(newfx), target, target);
+				}
+				newfx = EffectQueue::CreateEffectCopy(fx, fx_set_invisible_state_ref, 0, 1);
+				core->ApplyEffect(std::move(newfx), target, target);
+			}
 			break;
 		case 2:
 			puppetRef = "projimg";
 			copy->SetBase(IE_SEX, SEX_ILLUSION);
-		newfx = EffectQueue::CreateEffect(fx_explore_modifier_ref, 0, 0, FX_DURATION_INSTANT_PERMANENT);
-		if (newfx) {
-			core->ApplyEffect(newfx, copy, copy);
-			delete newfx;
-		}
+			if (core->GetDictionary().Get("Projected images explore", 0)) {
+				newfx = EffectQueue::CreateEffect(fx_explore_modifier_ref, 0, 0, FX_DURATION_INSTANT_PERMANENT);
+				core->ApplyEffect(std::move(newfx), copy, copy);
+			}
 			break;
 		case 3:
 			puppetRef = "simulacr";
