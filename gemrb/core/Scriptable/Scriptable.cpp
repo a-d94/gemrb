@@ -260,7 +260,7 @@ void Scriptable::TickScripting()
 	if (actor) {
 		const Game* game = core->GetGame();
 		if (!game->StateOverrideFlag && !game->StateOverrideTime &&
-		    ((actorState & (STATE_PETRIFIED | STATE_FROZEN)) || actor->GetStat(IE_AVATARREMOVAL) ||
+		    ((actorState & (STATE_SLEEP | STATE_PETRIFIED | STATE_FROZEN)) || actor->GetStat(IE_AVATARREMOVAL) ||
 		     ((actorState & STATE_HELPLESS) && (!core->HasFeature(GFFlags::RULES_3ED) || actor->GetStat(IE_RACE) != 190)))) {
 			InternalFlags &= ~IF_JUSTDIED;
 			needsUpdate = false;
