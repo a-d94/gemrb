@@ -4954,9 +4954,15 @@ int fx_find_traps(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	if (!detecttraps) {
 		return FX_NOT_APPLIED;
 	}
+	const bool requireLOS = core->GetDictionary().Get("Trap finding requires line of sight", 0);
+	const auto canDetect = [&](const auto& object) {
+		return WithinRange(target, object->Pos, range) &&
+		       (!requireLOS || map->IsVisibleLOS(target->SMPos, object->SMPos));
+	};
+
 
 	for (const auto& container : TMap->GetContainers()) {
-		if (WithinRange(target, container->Pos, range)) {
+		if (canDetect(container)) {
 			//when was door trap noticed
 			container->DetectTrap(skill, id);
 		}
@@ -4964,7 +4970,7 @@ int fx_find_traps(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 
 
 	for (const auto& trap : TMap->GetInfoPoints()) {
-		if (WithinRange(target, trap->Pos, range)) {
+		if (canDetect(trap)) {
 			//when was door trap noticed
 			trap->DetectTrap(skill, id);
 		}

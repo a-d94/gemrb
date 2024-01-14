@@ -1457,7 +1457,7 @@ void MoveToObjectCore(Scriptable* Sender, Holder<Action> parameters, ieDword fla
 	if (target->Type == ST_TRIGGER && static_cast<const InfoPoint*>(target)->GetUsePoint()) {
 		dest = static_cast<const InfoPoint*>(target)->UsePoint;
 	}
-	if (!crossing && untilsee && CanSee(actor, target, true, 0, true)) {
+	if (!crossing && untilsee && CanSee(actor, target, true, 0, !core->GetDictionary().Get("Expanded visual range checks", 0))) {
 		Sender->objects.LastSeen = target->GetGlobalID();
 		Sender->ReleaseCurrentAction();
 		actor->ClearPath(true);
