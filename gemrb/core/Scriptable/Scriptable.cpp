@@ -815,7 +815,9 @@ void Scriptable::CreateProjectile(const ResRef& spellResRef, ieDword tgt, int le
 	//it creates every projectile of the affected actor twice
 	int projectileCount = 1;
 	if (caster) {
-		if (spl.Flags & (SF_HOSTILE | SF_BREAK_SANCTUARY)) {
+		// Casting on another creature breaks Sanctuary; non-hostile point spells do not.
+		if ((spl.Flags & (SF_HOSTILE | SF_BREAK_SANCTUARY)) ||
+		    (tgt && tgt != GetGlobalID() && area->GetActorByGlobalID(tgt))) {
 			caster->CureSanctuary();
 		}
 
