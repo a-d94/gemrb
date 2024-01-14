@@ -2510,6 +2510,7 @@ void EffectQueue::AppendActiveSpellNames(String& text) const
 	std::set<ResRef> seen;
 	for (const auto& fx : effects) {
 		MATCH_LIVE_FX()
+		if (fx.TimingMode == FX_DURATION_INSTANT_PERMANENT_AFTER_BONUSES) continue;
 		if (fx.SourceRef.IsEmpty() || !seen.insert(fx.SourceRef).second) continue;
 		const Spell* spell = gamedata->GetSpell(fx.SourceRef, true);
 		if (!spell) continue;
