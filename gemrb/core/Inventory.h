@@ -358,6 +358,7 @@ public:
 private:
 	void CalculateWeight(void);
 	int FindRangedProjectile(unsigned int type) const;
+	bool TwoHandedEquipped() const;
 	// called by KillSlot
 	void RemoveSlotEffects(size_t slot);
 	void KillSlot(size_t index);

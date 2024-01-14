@@ -957,8 +957,10 @@ bool Inventory::EquipItem(ieDword slot)
 			}
 			break;
 		case SLOT_EFFECT_LEFT:
-			//no idea if the offhand weapon has style, or simply the right
-			//hand style is dominant
+			if (TwoHandedEquipped()) {
+				effect = 0;
+				break;
+			}
 			if (UpdateShieldAnimation(itm)) {
 				CacheAllWeaponInfo();
 			} else {
@@ -1341,10 +1343,26 @@ bool Inventory::SetEquippedSlot(ieWordSigned slotcode, ieWord header, bool noFX)
 			}
 		}
 	}
+	const int oldShieldSlot = GetShieldSlot();
+	if (oldShieldSlot >= 0 && !IsSlotEmpty(oldShieldSlot)) {
+		RemoveSlotEffects(oldShieldSlot);
+	}
 
-	//unequipping (fist slot will be used now)
 	if (slotcode == IW_NO_EQUIPPED || IsSlotEmpty(newslot)) {
+		//unequipping (fist slot will be used now)
 		Equipped = IW_NO_EQUIPPED;
+	} else {
+		//equipping a weapon
+		Equipped = slotcode;
+	}
+
+	UpdateShieldAnimation(nullptr);
+	const int shieldSlot = GetShieldSlot();
+	if (!noFX && shieldSlot >= 0 && !TwoHandedEquipped()) {
+		EquipItem(shieldSlot);
+	}
+
+	if (Equipped == IW_NO_EQUIPPED) {
 		//fist slot equipping effects
 		AddSlotEffects(SLOT_FIST);
 		CacheAllWeaponInfo();
@@ -1352,8 +1370,6 @@ bool Inventory::SetEquippedSlot(ieWordSigned slotcode, ieWord header, bool noFX)
 		return true;
 	}
 
-	//equipping a weapon
-	Equipped = slotcode;
 	int effects = core->QuerySlotEffects(newslot);
 	if (effects) {
 		CREItem* item = GetSlotItem(newslot);
@@ -1560,6 +1576,8 @@ bool Inventory::MagicSlotEquipped() const
 //This will return the actual weapon, I mean the bow in the case of bow+arrow combination
 CREItem* Inventory::GetUsedWeapon(bool leftorright, int& slot) const
 {
+	if (leftorright && TwoHandedEquipped()) return nullptr;
+
 	CREItem* ret;
 
 	if (SLOT_MAGIC != -1) {
@@ -2022,6 +2040,13 @@ inline HCStrings Inventory::CanUseShieldSlot(int slot, bool ranged) const
 	return HCStrings::count;
 }
 
+bool Inventory::TwoHandedEquipped() const
+{
+	int slot;
+	const CREItem* weapon = GetUsedWeapon(false, slot);
+	return weapon && (weapon->Flags & IE_INV_ITEM_TWOHANDED);
+}
+
 HCStrings Inventory::WhyCantEquip(int slot, int twohanded, bool ranged) const
 {
 	// check only for hand slots
@@ -2063,10 +2088,6 @@ HCStrings Inventory::WhyCantEquip(int slot, int twohanded, bool ranged) const
 			}
 		} else if (slot == SLOT_LEFT) {
 			return HCStrings::NotInOffhand;
-		}
-		if (IsSlotBlocked(slot)) {
-			//cannot equip two handed while shield slot is in use?
-			return HCStrings::OffhandUsed;
 		}
 	}
 	return HCStrings::count;
