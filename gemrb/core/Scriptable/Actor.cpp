@@ -10745,7 +10745,8 @@ Actor* Actor::CopySelf(bool mislead, bool effects) const
 
 	//IF_INITIALIZED shouldn't be set here, yet
 	newActor->SetMCFlag(MC_EXPORTABLE, BitOp::NAND);
-
+	// clones get the same IE_EA value
+	if (type != 0) {
 	// adjust EA
 	if (newActor->BaseStats[IE_EA] <= EA_GOODCUTOFF) {
 		newActor->BaseStats[IE_EA] = EA_ALLY;
@@ -10753,6 +10754,7 @@ Actor* Actor::CopySelf(bool mislead, bool effects) const
 		newActor->BaseStats[IE_EA] = EA_ENEMY;
 	} else {
 		newActor->BaseStats[IE_EA] = EA_NEUTRAL;
+	}
 	}
 
 	//the creature importer does this too
