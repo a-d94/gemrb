@@ -1926,10 +1926,11 @@ bool Game::RestParty(RestChecks checks, int dream, int hp)
 	bool interrupted = false;
 	int hours = 8;
 	interrupted = !RestPartyInternal(checks, hp, hours);
-	if (interrupted && hours != 8) return false; // true interrupt
+	const bool partialRest = interrupted && hours != 8;
+	if (partialRest && !hours) return false;
 
 	// rest again?
-	if (hp == 0 || !allowRepeatedRests) {
+	if (!partialRest && (hp == 0 || !allowRepeatedRests)) {
 		// Healing spells cast on rest.
 		ieStrRef restedMsg = DisplayMessage::GetStringReference(HCStrings::HealingRest);
 		displaymsg->DisplayString(restedMsg, GUIColors::WHITE, STRING_FLAGS::NONE);
@@ -1954,7 +1955,7 @@ bool Game::RestParty(RestChecks checks, int dream, int hp)
 	// the payload happens after the rest, so we need to delay further
 	static EffectRef fx_protection_from_display_string_ref = { "Protection:String", -1 };
 	int ps = GetPartySize(true);
-	for (int idx = 0; idx < ps; idx++) {
+	for (int idx = 0; !partialRest && idx < ps; idx++) {
 		Actor* tar = GetPC(idx, true);
 		if (!tar) continue;
 		auto fx = EffectQueue::CreateEffect(fx_protection_from_display_string_ref, 14022, 0, FX_DURATION_INSTANT_LIMITED);
@@ -1965,7 +1966,7 @@ bool Game::RestParty(RestChecks checks, int dream, int hp)
 
 	//movie, cutscene, and still frame dreams
 	bool cutscene = false;
-	if (dream >= 0) {
+	if (!partialRest && dream >= 0) {
 		//cutscene dreams
 		if (gamedata->Exists("player1d", IE_BCS_CLASS_ID, true)) {
 			cutscene = true;
@@ -1987,9 +1988,11 @@ bool Game::RestParty(RestChecks checks, int dream, int hp)
 	}
 
 	//set partyrested flags
-	PartyRested();
-	area->PartyRested();
-	core->SetEventFlag(EF_ACTION);
+	if (!partialRest) {
+		PartyRested();
+		area->PartyRested();
+		core->SetEventFlag(EF_ACTION);
+	}
 
 	//bg1 has "You have rested for <DURATION>" while pst has "You have
 	//rested for <HOUR> <DURATION>" and then bg1 has "<HOUR> hours" while
@@ -2003,7 +2006,7 @@ bool Game::RestParty(RestChecks checks, int dream, int hp)
 	if (hoursMsg == ieStrRef::INVALID || restedMsg == ieStrRef::INVALID) return cutscene;
 
 	core->GetTokenDictionary()["DURATION"] = core->GetString(hoursMsg, STRING_FLAGS::NONE);
-	displaymsg->DisplayString(restedMsg, GUIColors::WHITE, STRING_FLAGS::NONE);
+	displaymsg->DisplayString(restedMsg, partialRest ? GUIColors::GOLD : GUIColors::WHITE, STRING_FLAGS::NONE);
 	return cutscene;
 }
 

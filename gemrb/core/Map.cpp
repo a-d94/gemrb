@@ -2916,15 +2916,13 @@ int Map::CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day)
 
 	//based on ingame timer
 	int chance = day ? RestHeader.DayChance : RestHeader.NightChance;
-	bool interrupt = RAND(0, 99) < chance;
-	if (!interrupt) {
-		game->AdvanceTime(hours * core->Time.hour_size);
-		return 0;
-	}
-
 	// slightly different behaviour in iwd1, with heart of fury increasing spawn rate,
 	// no level adjustments and less randomness
 	if (core->HasFeature(GFFlags::IWD_REST_SPAWNS)) {
+		if (RAND(0, 99) >= chance) {
+			game->AdvanceTime(hours * core->Time.hour_size);
+			return 0;
+		}
 		// time was actually randomly advanced between 0 and 450 seconds, ie. 0-1.5h
 		// ... but that would require some refactoring, since we use hours everywhere else
 		int step = 1;
@@ -2949,23 +2947,20 @@ int Map::CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day)
 	unsigned int spawncount = 0;
 	int spawnamount = game->GetTotalPartyLevel(true) * RestHeader.Difficulty;
 	if (spawnamount < 1) spawnamount = 1;
-	// this loop is a bit odd, since we only check the interrupt chance once
-	// the only way this not to return immediately at hour 0 is from a data error
 	for (int i = 0; i < hours; i++) {
-		int idx = RAND(0, RestHeader.CreatureNum - 1);
-		const Actor* creature = gamedata->GetCreature(RestHeader.CreResRef[idx]);
-		if (!creature) {
-			game->AdvanceTime(core->Time.hour_size);
-			continue;
-		}
-
-		displaymsg->DisplayString(RestHeader.Strref[idx], GUIColors::GOLD, STRING_FLAGS::SOUND);
-		while (spawnamount > 0 && spawncount < RestHeader.Maximum) {
-			if (!SpawnCreature(pos, RestHeader.CreResRef[idx], Size(20, 20), RestHeader.RandomWalkDistance, &spawnamount, &spawncount)) {
-				break;
+		if (RAND(0, 99) < chance) {
+			int idx = RAND(0, RestHeader.CreatureNum - 1);
+			while (spawnamount > 0 && spawncount < RestHeader.Maximum) {
+				if (!SpawnCreature(pos, RestHeader.CreResRef[idx], Size(20, 20), RestHeader.RandomWalkDistance, &spawnamount, &spawncount)) {
+					break;
+				}
+			}
+			if (spawncount) {
+				displaymsg->DisplayString(RestHeader.Strref[idx], GUIColors::GOLD, STRING_FLAGS::SOUND);
+				return hours - i;
 			}
 		}
-		return hours - i;
+		game->AdvanceTime(core->Time.hour_size, false);
 	}
 	return 0;
 }

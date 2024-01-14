@@ -9309,7 +9309,7 @@ int Actor::RestoreSpellLevel(ieDword maxlevel, ieDword type)
 			break;
 		default:
 			//allow any (including innates)
-			typemask = ~0;
+			typemask = 0;
 	}
 	for (int i = maxlevel; i > 0; i--) {
 		CREMemorizedSpell* cms = spellbook.FindUnchargedSpell(typemask, maxlevel);
@@ -9334,7 +9334,8 @@ void Actor::Rest(int hours)
 			int rate = std::min(100, intoxCon->QueryFieldSigned<int>(con, "RECOVERY_RATE"));
 			detox = hours * core->Time.hour_sec / rate;
 		}
-		NewBase(IE_INTOXICATION, -detox, MOD_ADDITIVE);
+		const int intoxication = static_cast<int>(GetBase(IE_INTOXICATION));
+		NewBase(IE_INTOXICATION, -std::min(intoxication, detox), MOD_ADDITIVE);
 		//restore hours*10 spell levels
 		//rememorization starts with the lower spell levels?
 		inventory.ChargeAllItems(remaining);
