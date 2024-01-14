@@ -1298,6 +1298,10 @@ int Scriptable::CastSpellPoint(const Point& target, bool deplete, bool instant, 
 		return -1;
 	}
 
+	if (instant && actor && core->GetDictionary().Get("Instant spells break invisibility", 0)) {
+		actor->CureInvisibility();
+	}
+
 	int duration = SpellCast(instant, nullptr, level);
 	if (!instant && duration) {
 		SpellcraftCheck(actor, SpellResRef);
@@ -1339,6 +1343,10 @@ int Scriptable::CastSpell(Scriptable* target, bool deplete, bool instant, bool n
 
 	if (CheckWildSurge()) {
 		return -1;
+	}
+
+	if (instant && actor && target != this && core->GetDictionary().Get("Instant spells break invisibility", 0)) {
+		actor->CureInvisibility();
 	}
 
 	int duration = SpellCast(instant, target, level);
