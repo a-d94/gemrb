@@ -85,68 +85,37 @@ static InterfaceConfig LoadDefaultCFG(const char* appName)
 #else
 	datadir = GemDataPath();
 #endif
-	path_t path = PathJoinExt(datadir, name, "cfg");
-
 	FileStream cfgStream;
-	if (cfgStream.Open(path)) {
-		return LoadFromStream(cfgStream);
-	}
+	auto openConfig = [&cfgStream](const path_t& directory, const path_t& base) {
+		return cfgStream.Open(PathJoinExt(directory, base, "cfg"));
+	};
+	auto openInDirectory = [&](const path_t& directory) {
+		return openConfig(directory, name) ||
+		       (name != PACKAGE && openConfig(directory, PACKAGE)) ||
+		       (name != "gemrb" && openConfig(directory, "gemrb"));
+	};
+
+	if (openConfig(datadir, name)) return LoadFromStream(cfgStream);
 
 #ifndef ANDROID
+	const path_t home = HomePath();
 	#ifndef WIN32
-	// Now try XDG_CONFIG_HOME, with the standard fallback of ~/.config/gemrb
-	datadir = HomePath();
-	path_t confpath;
-	const char* home = getenv("XDG_CONFIG_HOME");
-	if (home) {
-		confpath = PathJoin(home, "gemrb");
-	} else {
-		confpath = PathJoin(datadir, ".config", "gemrb");
-	}
-	path = PathJoinExt(confpath, name, "cfg");
-	if (cfgStream.Open(path)) {
-		return LoadFromStream(cfgStream);
-	}
+	const char* xdg = getenv("XDG_CONFIG_HOME");
+	const path_t configHome = xdg && *xdg ? PathJoin(xdg, "gemrb") : PathJoin(home, ".config", "gemrb");
+	if (openInDirectory(configHome)) return LoadFromStream(cfgStream);
 	#endif
 
-	// Now try ~/.gemrb folder
-	path_t tmp = PathJoin(datadir, ".gemrb");
-	path = PathJoinExt(tmp, name, "cfg");
-	if (cfgStream.Open(path)) {
-		Log(WARNING, "Interface", "~/.gemrb as a config location is deprecated, please use ~/.config/gemrb!");
+	if ((name != "gemrb" && openInDirectory(PathJoin(home, "." + name))) ||
+	    openInDirectory(PathJoin(home, ".gemrb"))) {
+		Log(WARNING, "Interface", "Legacy home config location is deprecated, please use ~/.config/gemrb!");
 		return LoadFromStream(cfgStream);
 	}
 #endif
 
 #ifdef SYSCONF_DIR
-	path = PathJoinExt(SYSCONF_DIR, name, "cfg");
-	if (cfgStream.Open(path)) {
-		return LoadFromStream(cfgStream);
-	}
+	if (openInDirectory(SYSCONF_DIR)) return LoadFromStream(cfgStream);
 #endif
-
-	// Don't try with default binary name if we have tried it already
-	if (name != PACKAGE) {
-		path = PathJoinExt(datadir, PACKAGE, "cfg");
-
-		if (cfgStream.Open(path)) {
-			return LoadFromStream(cfgStream);
-		}
-
-#ifdef SYSCONF_DIR
-		path = PathJoinExt(SYSCONF_DIR, PACKAGE, "cfg");
-
-		if (cfgStream.Open(path)) {
-			return LoadFromStream(cfgStream);
-		}
-#endif
-	}
-	// if all else has failed try current directory
-	path = PathJoinExt(".", PACKAGE, "cfg");
-
-	if (cfgStream.Open(path)) {
-		return LoadFromStream(cfgStream);
-	}
+	if (openInDirectory(".")) return LoadFromStream(cfgStream);
 
 	return {}; // we don't require a config
 }
