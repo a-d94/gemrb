@@ -10755,11 +10755,6 @@ ieDword Actor::GetClassLevel(const ieDword isClass) const
 	ieDword classID = BaseStats[IE_CLASS] - 1;
 	if (!HasPlayerClass()) return 0;
 
-	// handle barbarians specially, since they're kits and not in levelStats
-	if ((isClass == ISBARBARIAN) && levelStats[classID][ISFIGHTER] && (BaseStats[IE_KIT] == KIT_BARBARIAN)) {
-		return BaseStats[IE_LEVEL];
-	}
-
 	// handle TNO's special case, a fake multiclass
 	// he always has a single class set, which throws off the level stat mapping
 	if (pstflags && BaseStats[IE_SPECIFIC] == 2) {
@@ -10767,8 +10762,9 @@ ieDword Actor::GetClassLevel(const ieDword isClass) const
 		// should we return 0 for some callers instead, emulating IsDualClassed?
 	}
 
-	// get the level stat (IE_LEVEL,*2,*3)
-	ieDword levelStat = levelStats[classID][isClass];
+	// Barbarians use the fighter level slot.
+	const bool barbarianKit = isClass == ISBARBARIAN && BaseStats[IE_KIT] == KIT_BARBARIAN;
+	const ieDword levelStat = levelStats[classID][barbarianKit ? ISFIGHTER : isClass];
 	if (!levelStat) return 0;
 
 	//do dual-swap
