@@ -6883,7 +6883,12 @@ int fx_puppet_master(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		core->ApplySpell(puppetRef, copy, copy, 0);
 	}
 
-	copy->ApplyEffectCopy(fx, fx_puppetmarker_ref, copy, fx->CasterID, fx->Parameter2);
+	if (target->InParty) {
+		copy->ApplyEffectCopy(fx, fx_puppetmarker_ref, copy, target->InParty, fx->Parameter2);
+	} else {
+		copy->ApplyEffectCopy(fx, fx_puppetmarker_ref, copy, fx->CasterID, fx->Parameter2);
+	}
+
 	return FX_NOT_APPLIED;
 }
 
@@ -6891,14 +6896,16 @@ int fx_puppet_master(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 int fx_puppet_marker(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
 	// print("fx_puppet_marker(%2d): Value: %d, Stat: %d", fx->Opcode, fx->Parameter1, fx->Parameter2);
-	Actor* master = core->GetGame()->GetActorByGlobalID(fx->Parameter1);
+	// Party slots survive a reload; NPC global IDs do not.
+	Game* game = core->GetGame();
+	Actor* master = fx->Parameter1 > 1000 ? game->GetActorByGlobalID(fx->Parameter1) : game->FindPC(fx->Parameter1);
 	// selfdestruct if the master is gone
 	if (!master || master->Modified[IE_STATE_ID] & STATE_DEAD) {
 		target->DestroySelf();
 		return FX_NOT_APPLIED;
 	}
 	STAT_SET(IE_PUPPETMASTERTYPE, fx->Parameter2);
-	STAT_SET(IE_PUPPETMASTERID, fx->Parameter1);
+	STAT_SET(IE_PUPPETMASTERID, master->GetGlobalID());
 	//These will be seen in PrevStats after an update in Master
 	master->SetStat(IE_PUPPETID, target->GetGlobalID(), 0);
 	master->SetStat(IE_PUPPETTYPE, fx->Parameter2, 0);

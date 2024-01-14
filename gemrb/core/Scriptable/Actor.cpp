@@ -2640,6 +2640,12 @@ void Actor::CheckPuppet(Actor* puppet, ieDword type)
 	if (!puppet) return;
 	if (puppet->Modified[IE_STATE_ID] & STATE_DEAD) return;
 
+	// Restore the puppet name after loading a save.
+	if (puppet->GetShortName().empty()) {
+		puppet->SetName(GetShortName(), 0);
+		puppet->SetName(GetName(), 1);
+	}
+
 	switch (type) {
 		case 1:
 			Modified[IE_STATE_ID] |= CFGCache.stateInvisible;
