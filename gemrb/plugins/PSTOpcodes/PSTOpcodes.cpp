@@ -366,8 +366,8 @@ int fx_transfer_hp(Scriptable* Owner, Actor* target, Effect* fx)
 		damage = (signed) fx->Parameter1;
 	}
 	if (damage) {
-		damage = donor->Damage(damage, fx->Parameter2, owner, MOD_ADDITIVE, fx->SavingThrowType);
-		receiver->NewBase(IE_HITPOINTS, damage, MOD_ADDITIVE);
+		const auto result = donor->Damage(damage, fx->Parameter2, owner, MOD_ADDITIVE, fx->SavingThrowType);
+		receiver->NewBase(IE_HITPOINTS, result.damage, MOD_ADDITIVE);
 	}
 	return FX_NOT_APPLIED;
 }

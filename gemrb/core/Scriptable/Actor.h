@@ -442,6 +442,11 @@ enum class Verbal : unsigned int {
 	count = 100
 };
 
+struct GEM_EXPORT DamageResult {
+	int damage = 0;
+	bool hitMirrorImage = false;
+};
+
 GEM_EXPORT void UpdateActorConfig(); //call this from guiscripts when some variable has changed
 
 bool VVCSort(const std::unique_ptr<ScriptedAnimation>& lhs, const std::unique_ptr<ScriptedAnimation>& rhs);
@@ -774,7 +779,7 @@ public:
 	/* check and perform a cleave movement */
 	void CheckCleave();
 	/* deals damage to this actor */
-	int Damage(int damage, int damagetype, Scriptable* hitter, int modtype = MOD_ADDITIVE, int critical = 0, int saveflags = 0, int specialFlags = 0);
+	DamageResult Damage(int damage, int damagetype, Scriptable* hitter, int modtype = MOD_ADDITIVE, int critical = 0, int saveflags = 0, int specialFlags = 0);
 	/* displays the damage taken and other details (depends on the game type) */
 	void DisplayCombatFeedback(int damage, int resisted, int damagetype, const Scriptable* hitter, bool mirrorImage, bool absorbed);
 	/* play a random footstep sound */

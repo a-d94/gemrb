@@ -1417,8 +1417,8 @@ int fx_damage(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		return FX_NOT_APPLIED;
 	}
 
-	target->Damage(fx->Parameter1, damagetype, caster, modtype, fx->IsVariable, fx->SavingThrowType, fx->IsVariable);
-	//this effect doesn't stick
+	const auto result = target->Damage(fx->Parameter1, damagetype, caster, modtype, fx->IsVariable, fx->SavingThrowType, fx->IsVariable);
+	if (result.hitMirrorImage && core->GetDictionary().Get("Mirror images block follow-up effects", 0)) return FX_ABORT;
 	return FX_NOT_APPLIED;
 }
 
