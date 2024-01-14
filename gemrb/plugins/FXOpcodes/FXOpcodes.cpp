@@ -4243,14 +4243,14 @@ int fx_set_aid_state(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	if (fx->FirstApply) {
 		BASE_ADD(IE_HITPOINTS, fx->Parameter2);
 	}
-	HandleBonus(target, IE_SAVEVSDEATH, fx->Parameter1, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSWANDS, fx->Parameter1, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSPOLY, fx->Parameter1, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSBREATH, fx->Parameter1, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSSPELL, fx->Parameter1, fx->TimingMode);
+	HandleBonus(target, IE_SAVEVSDEATH, fx->Parameter1, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSWANDS, fx->Parameter1, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSPOLY, fx->Parameter1, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSBREATH, fx->Parameter1, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSSPELL, fx->Parameter1, FX_DURATION_INSTANT_LIMITED);
 
 	//bless effect too?
-	target->ToHit.HandleFxBonus(fx->Parameter1, fx->TimingMode == FX_DURATION_INSTANT_PERMANENT);
+	target->ToHit.HandleFxBonus(fx->Parameter1, false);
 	STAT_ADD(IE_DAMAGEBONUS, fx->Parameter1);
 	if (core->HasFeature(GFFlags::ENHANCED_EFFECTS)) {
 		target->AddPortraitIcon(PI::AID);
@@ -6233,11 +6233,12 @@ int fx_leveldrain_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	}
 	STAT_ADD(IE_LEVELDRAIN, mod);
 	STAT_SUB(IE_MAXHITPOINTS, x);
-	HandleBonus(target, IE_SAVEVSDEATH, -mod, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSWANDS, -mod, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSPOLY, -mod, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSBREATH, -mod, fx->TimingMode);
-	HandleBonus(target, IE_SAVEVSSPELL, -mod, fx->TimingMode);
+	// Drain is reapplied from the queue and must never change the base saves.
+	HandleBonus(target, IE_SAVEVSDEATH, -mod, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSWANDS, -mod, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSPOLY, -mod, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSBREATH, -mod, FX_DURATION_INSTANT_LIMITED);
+	HandleBonus(target, IE_SAVEVSSPELL, -mod, FX_DURATION_INSTANT_LIMITED);
 
 	// to-hit gets recalculated based on class, but we just estimate it
 	STAT_SUB(IE_TOHIT, mod / 2);
