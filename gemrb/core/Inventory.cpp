@@ -1740,15 +1740,18 @@ void Inventory::BreakItemSlot(ieDword slot)
 	} else {
 		newItem = itm->ReplacementItem;
 	}
-	gamedata->FreeItem(itm, Slot->ItemResRef, true);
+	// WeaponInfo and the attack in progress borrow pointers into the cached resource.
+	gamedata->FreeItem(itm, Slot->ItemResRef, false);
 	//this depends on setslotitemres using setslotitem
 	SetSlotItemRes(newItem, slot, 0, 0, 0);
 	ieDword slotEffects = core->QuerySlotEffects(slot);
 	bool replaced = false;
 	if (slotEffects == SLOT_EFFECT_MELEE) {
-		replaced = EquipBestWeapon(EQUIP_MELEE);
+		replaced = EquipBestWeapon(EQUIP_MELEE | EQUIP_FORCE);
 	} else if (slotEffects == SLOT_EFFECT_MISSILE) {
-		replaced = EquipBestWeapon(EQUIP_RANGED);
+		replaced = EquipBestWeapon(EQUIP_RANGED | EQUIP_FORCE);
+	} else if (slotEffects == SLOT_EFFECT_MAGIC) {
+		replaced = EquipBestWeapon(EQUIP_MELEE | EQUIP_RANGED | EQUIP_FORCE);
 	}
 	if (!replaced) CacheAllWeaponInfo();
 }
@@ -1805,6 +1808,7 @@ bool Inventory::CanEquipRanged(int& maxDamage, ieDword& bestSlot) const
 
 bool Inventory::EquipBestWeapon(int flags)
 {
+	const bool force = flags & EQUIP_FORCE;
 	int damage = -1;
 	ieDword bestSlot = SLOT_FIST;
 	const ITMExtHeader* header;
@@ -1812,13 +1816,13 @@ bool Inventory::EquipBestWeapon(int flags)
 	bool checkAll = (flags & (EQUIP_MELEE | EQUIP_RANGED)) == (EQUIP_MELEE | EQUIP_RANGED);
 
 	//cannot change equipment when holding magic weapons
-	if (Equipped == SLOT_MAGIC - SLOT_MELEE && !(flags & EQUIP_FORCE)) {
+	if (Equipped == SLOT_MAGIC - SLOT_MELEE && !force) {
 		return false;
 	}
 
 	if (flags & EQUIP_RANGED) {
 		CanEquipRanged(damage, bestSlot);
-		if (int(bestSlot) == SLOT_FIST && !checkAll) return false;
+		if (int(bestSlot) == SLOT_FIST && !checkAll && !force) return false;
 	}
 
 	if (flags & EQUIP_MELEE) {
@@ -1826,12 +1830,16 @@ bool Inventory::EquipBestWeapon(int flags)
 			const Item* itm = GetItemPointer(i, Slot);
 			if (!itm) continue;
 			//cannot change equipment when holding a cursed weapon
-			if (Slot->Flags & IE_INV_ITEM_CURSED) {
+			if (Slot->Flags & IE_INV_ITEM_CURSED && !force) {
+				gamedata->FreeItem(itm, Slot->ItemResRef, false);
 				return false;
 			}
 			//the Slot flag is enough for this
 			//though we need animation type/damagepotential anyway
-			if (Slot->Flags & IE_INV_ITEM_BOW) continue;
+			if (Slot->Flags & IE_INV_ITEM_BOW) {
+				gamedata->FreeItem(itm, Slot->ItemResRef, false);
+				continue;
+			}
 			//best melee
 			int tmp = itm->GetDamagePotential(false, header);
 			if (tmp > damage) {
