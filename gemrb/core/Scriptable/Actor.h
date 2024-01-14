@@ -1012,7 +1012,7 @@ public:
 	/* Checks if the actor is dualclassed */
 	bool IsDualClassed() const;
 	/* Returns an exact copy of this actor */
-	Actor* CopySelf(bool mislead, bool effects = true) const;
+	Actor* CopySelf(bool mislead, bool effects = true, bool preserveAllegiance = false) const;
 	static ieDword GetClassID(ieDword isClass);
 	const std::string& GetClassName(ieDword classID) const;
 	const std::string& GetKitName(ieDword kitID) const;
@@ -1095,6 +1095,8 @@ public:
 	/* shows hp/maxhp as overhead text */
 	bool HasVisibleHP() const;
 	void DisplayHeadHPRatio(bool showName = false);
+	String HPSummaryText() const;
+	String HeadInfoText(unsigned int flags, bool numericNPCHealth) const;
 	/* if Lasttarget is gone, call this */
 	void StopAttack();
 	int SetBaseAPRandAB(bool CheckRapidShot);

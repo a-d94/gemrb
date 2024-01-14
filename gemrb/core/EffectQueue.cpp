@@ -27,6 +27,8 @@
 #include "Logging/Logging.h"
 #include "Scriptable/Actor.h"
 
+#include <set>
+
 namespace GemRB {
 
 static std::vector<EffectDesc> effectnames;
@@ -2500,6 +2502,25 @@ bool EffectQueue::CheckIWDTargeting(const Scriptable* Owner, Actor* target, ieDw
 				stat &= almask;
 			}
 			return DiffCore(stat, val, rel);
+	}
+}
+
+void EffectQueue::AppendActiveSpellNames(String& text) const
+{
+	std::set<ResRef> seen;
+	for (const auto& fx : effects) {
+		MATCH_LIVE_FX()
+		if (fx.SourceRef.IsEmpty() || !seen.insert(fx.SourceRef).second) continue;
+		const Spell* spell = gamedata->GetSpell(fx.SourceRef, true);
+		if (!spell) continue;
+		const auto strref = spell->SpellName;
+		gamedata->FreeSpell(spell, fx.SourceRef, false);
+		if (strref == ieStrRef::INVALID) continue;
+		const String name = core->GetString(strref, STRING_FLAGS::RESOLVE_TAGS);
+		if (!name.empty()) {
+			if (!text.empty()) text += u'\n';
+			text += name;
+		}
 	}
 }
 

@@ -6891,7 +6891,7 @@ int fx_puppet_master(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	// print("fx_puppet_master(%2d): Value: %d, Stat: %d", fx->Opcode, fx->Parameter1, fx->Parameter2);
 
 	//copyself doesn't copy scripts, so the script clearing code is not needed
-	Actor* copy = target->CopySelf(fx->Parameter2 == 1);
+	Actor* copy = target->CopySelf(fx->Parameter2 == 1, true, fx->Parameter2 == 0);
 
 	auto newfx = EffectQueue::CreateUnsummonEffect(fx);
 	if (newfx) {

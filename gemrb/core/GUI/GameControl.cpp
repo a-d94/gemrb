@@ -691,7 +691,14 @@ bool GameControl::DispatchEvent(const Event& event) const
 	}
 
 	if (event.keyboard.keycode == GEM_TAB) {
-		DisplayHeadHPNames(true, viewport);
+		const auto& vars = core->GetDictionary();
+		if (vars.Get("Head info flags", 0)) {
+			const bool toggles = vars.Get("Tab toggles head info", 0);
+			if (!toggles) tabHeadInfo = true;
+			else if (event.keyboard.repeats <= 1) tabHeadInfo = !tabHeadInfo;
+		} else {
+			DisplayHeadHPNames(true, viewport);
+		}
 		return true;
 	} else if (event.keyboard.keycode == GEM_ESCAPE) {
 		core->ResetActionBar();
@@ -1159,7 +1166,11 @@ bool GameControl::OnKeyRelease(const KeyboardEvent& key, unsigned short mod)
 	switch (key.keycode) {
 			//FIXME: move these to guiscript
 		case GEM_TAB: // remove overhead partymember hp/maxhp / names
-			DisplayHeadHPNames(false, viewport);
+			if (core->GetDictionary().Get("Head info flags", 0)) {
+				if (!core->GetDictionary().Get("Tab toggles head info", 0)) tabHeadInfo = false;
+			} else {
+				DisplayHeadHPNames(false, viewport);
+			}
 			break;
 		case GEM_UP:
 		case GEM_DOWN:
@@ -1202,6 +1213,10 @@ String GameControl::TooltipText() const
 	if (!actor || actor->GetStat(IE_MC_FLAGS) & MC_NO_TOOLTIPS || (!actor->InParty && actor->IsInvisibleTo(nullptr))) {
 		return View::TooltipText();
 	}
+	const auto& vars = core->GetDictionary();
+	if (vars.Get("Head info flags", 0) && vars.Get("Replace actor tooltips with head info", 0)) {
+		return View::TooltipText();
+	}
 
 	static String tip; // only one game control and we return a const& so cant be temporary.
 	// pst ignores TalkCount
@@ -1211,9 +1226,6 @@ String GameControl::TooltipText() const
 		tip = actor->GetDefaultName();
 	}
 
-	int hp = actor->GetStat(IE_HITPOINTS);
-	int maxhp = actor->GetStat(IE_MAXHITPOINTS);
-
 	if (actor->InParty) {
 		if (core->HasFeature(GFFlags::ONSCREEN_TEXT)) {
 			tip += u": ";
@@ -1222,32 +1234,15 @@ String GameControl::TooltipText() const
 		}
 
 		if (actor->HasVisibleHP()) {
+			const int hp = actor->GetStat(IE_HITPOINTS);
+			const int maxhp = actor->GetStat(IE_MAXHITPOINTS);
 			tip += fmt::format(u"{}/{}", hp, maxhp);
 		} else {
 			tip += u"?";
 		}
 	} else {
-		// a guess at a neutral check
-		bool enemy = actor->GetStat(IE_EA) != EA_NEUTRAL;
-		// test for an injured string being present for this game
-		ieStrRef strref = DisplayMessage::GetStringReference(HCStrings::Uninjured);
-		if (enemy && strref != ieStrRef::INVALID) {
-			// non-neutral, not in party: display injured string
-			// these boundaries are just a guess
-			HCStrings strIdx = HCStrings::Injured4;
-			if (hp == maxhp) {
-				strIdx = HCStrings::Uninjured;
-			} else if (hp > (maxhp * 3) / 4) {
-				strIdx = HCStrings::Injured1;
-			} else if (hp > maxhp / 2) {
-				strIdx = HCStrings::Injured2;
-			} else if (hp > maxhp / 3) {
-				strIdx = HCStrings::Injured3;
-			}
-			strref = DisplayMessage::GetStringReference(strIdx);
-			String injuredstring = core->GetString(strref, STRING_FLAGS::NONE);
-			tip += u"\n" + injuredstring;
-		}
+		const String summary = actor->HPSummaryText();
+		if (!summary.empty()) tip += u"\n" + summary;
 	}
 
 	return tip;
@@ -2732,6 +2727,7 @@ void GameControl::ChangeMap(const Actor* pc, bool forced)
 		// disable so that drawing and events dispatched doesn't happen while there is not an area
 		// we are single threaded, but game loading runs its own event loop which will cause events/drawing to come in
 		SetDisabled(true);
+		tabHeadInfo = false;
 		ClearMouseState();
 
 		dialoghandler->EndDialog();

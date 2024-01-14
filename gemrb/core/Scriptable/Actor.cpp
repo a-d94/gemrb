@@ -10730,7 +10730,7 @@ bool Actor::IsDualClassed() const
 	return CountBits(Modified[IE_MC_FLAGS] & MC_WAS_ANY) == 1;
 }
 
-Actor* Actor::CopySelf(bool mislead, bool effects) const
+Actor* Actor::CopySelf(bool mislead, bool effects, bool preserveAllegiance) const
 {
 	Actor* newActor = new Actor();
 
@@ -10745,16 +10745,15 @@ Actor* Actor::CopySelf(bool mislead, bool effects) const
 
 	//IF_INITIALIZED shouldn't be set here, yet
 	newActor->SetMCFlag(MC_EXPORTABLE, BitOp::NAND);
-	// clones get the same IE_EA value
-	if (type != 0) {
-	// adjust EA
-	if (newActor->BaseStats[IE_EA] <= EA_GOODCUTOFF) {
-		newActor->BaseStats[IE_EA] = EA_ALLY;
-	} else if (newActor->BaseStats[IE_EA] >= EA_EVILCUTOFF) {
-		newActor->BaseStats[IE_EA] = EA_ENEMY;
-	} else {
-		newActor->BaseStats[IE_EA] = EA_NEUTRAL;
-	}
+	// Type-0 puppet clones retain their source allegiance for script targeting.
+	if (!preserveAllegiance) {
+		if (newActor->BaseStats[IE_EA] <= EA_GOODCUTOFF) {
+			newActor->BaseStats[IE_EA] = EA_ALLY;
+		} else if (newActor->BaseStats[IE_EA] >= EA_EVILCUTOFF) {
+			newActor->BaseStats[IE_EA] = EA_ENEMY;
+		} else {
+			newActor->BaseStats[IE_EA] = EA_NEUTRAL;
+		}
 	}
 
 	//the creature importer does this too
@@ -11638,7 +11637,43 @@ bool Actor::HasVisibleHP() const
 	return true;
 }
 
-// shows hp/maxhp as overhead text
+String Actor::HPSummaryText() const
+{
+	if (GetStat(IE_EA) == EA_NEUTRAL || !DisplayMessage::HasStringReference(HCStrings::Uninjured)) return {};
+	const int hp = GetStat(IE_HITPOINTS);
+	const int maxhp = GetStat(IE_MAXHITPOINTS);
+	HCStrings label = HCStrings::Injured4;
+	if (hp == maxhp) label = HCStrings::Uninjured;
+	else if (hp > (maxhp * 3) / 4) label = HCStrings::Injured1;
+	else if (hp > maxhp / 2) label = HCStrings::Injured2;
+	else if (hp > maxhp / 3) label = HCStrings::Injured3;
+	return core->GetString(DisplayMessage::GetStringReference(label), STRING_FLAGS::NONE);
+}
+
+String Actor::HeadInfoText(unsigned int flags, bool numericNPCHealth) const
+{
+	if (!(InternalFlags & IF_VISIBLE) || GetStat(IE_AVATARREMOVAL) || !ShouldDrawCircle()) return {};
+	if ((GetStat(IE_MC_FLAGS) & MC_NO_TOOLTIPS) || (!InParty && IsInvisibleTo(nullptr))) return {};
+	String text;
+	const auto append = [&](const String& line) {
+		if (line.empty()) return;
+		if (!text.empty()) text += u'\n';
+		text += line;
+	};
+	if (flags & 1) append(GetName());
+	if ((flags & 2) && HasVisibleHP() && GetStat(IE_EA) != EA_NEUTRAL) {
+		if (InParty || numericNPCHealth) {
+			append(fmt::format(u"{}/{}", GetStat(IE_HITPOINTS), GetStat(IE_MAXHITPOINTS)));
+		} else {
+			append(HPSummaryText());
+		}
+	}
+	if (flags & 4) fxqueue.AppendActiveSpellNames(text);
+	if (flags & 8) append(fmt::format(u"ID: {}", GetGlobalID()));
+	return text;
+}
+
+// Shows hp/maxhp as overhead text.
 void Actor::DisplayHeadHPRatio(bool showName)
 {
 	if (!HasVisibleHP()) return;

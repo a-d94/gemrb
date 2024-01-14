@@ -15,6 +15,7 @@
 #include "exports.h"
 
 #include "Effect.h"
+#include "Strings/String.h"
 
 #include <array>
 #include <cstdlib>
@@ -357,6 +358,7 @@ public:
 	bool HasHostileEffects() const;
 	static bool IsTamingOpcode(ieDword opcode);
 	static bool CheckIWDTargeting(const Scriptable* Owner, Actor* target, ieDword value, ieDword type, Effect* fx = nullptr);
+	void AppendActiveSpellNames(String& text) const;
 
 private:
 	/** counts effects of specific opcode, parameters and resource */

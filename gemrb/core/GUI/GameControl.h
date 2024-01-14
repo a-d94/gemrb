@@ -44,6 +44,7 @@ class Movable;
 class GEM_EXPORT GameControl : public View {
 private:
 	ieDword lastActorID = 0;
+	mutable bool tabHeadInfo = false;
 	ieDword trackerID = 0;
 	ieDword distance = 0; //tracking distance
 	std::vector<Actor*> highlighted;
@@ -209,6 +210,7 @@ public:
 	/** Displays a string on screen */
 	void DisplayString(const Point& p, const char* Text);
 	Actor* GetLastActor() const;
+	bool IsTabHeadInfoActive() const { return tabHeadInfo; }
 	void SetLastActor(Actor* lastActor);
 	bool IsOverLastActor(const Point& pos) const;
 	/** Gets the Scriptable currently under the cursor */
