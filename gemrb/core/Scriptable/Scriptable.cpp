@@ -491,7 +491,7 @@ void Scriptable::ClearActions(int skipFlags)
 
 	if (Type == ST_ACTOR) {
 		Interrupt();
-		if (skipFlags != 4) As<Actor>(this)->ResetAttackProjectile();
+		if (skipFlags != 4) As<Actor>(this)->CancelPendingAttack();
 	} else {
 		NoInterrupt();
 	}

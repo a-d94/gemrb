@@ -7366,8 +7366,7 @@ static void ApplyCriticalEffect(Actor* actor, Actor* target, const WeaponInfo& w
 
 void Actor::PerformAttack(ieDword gameTime)
 {
-	static int attackRollDiceSides = gamedata->GetMiscRule("ATTACK_ROLL_DICE_SIDES");
-	static EffectRef fx_puppetmarker_ref = { "PuppetMarker", -1 };
+	if (performingAttack != ATTACK_NONE) return;
 
 	// don't let imprisoned or otherwise missing actors continue their attack
 	if (Modified[IE_AVATARREMOVAL]) return;
@@ -7422,17 +7421,7 @@ void Actor::PerformAttack(ieDword gameTime)
 		return;
 	}
 
-	// also start CombatCounter if a pc is attacked
-	if (!InParty && target->IsInExtendedParty()) {
-		core->GetGame()->PartyAttack = true;
-	}
-
-	assert(!(target->IsInvisibleTo((Scriptable*) this) || (target->GetSafeStat(IE_STATE_ID) & STATE_DEAD)));
-	target->AttackedBy(this);
-	ieDword state = GetStat(IE_STATE_ID);
-	if (state & STATE_BERSERK) {
-		BaseStats[IE_CHECKFORBERSERK] = 3;
-	}
+	if (target->IsInvisibleTo(this) || (target->GetSafeStat(IE_STATE_ID) & STATE_DEAD)) return;
 
 	Log(COMBAT, "Actor", "Performattack for {}, target is: {}", fmt::WideToChar { GetShortName() }, fmt::WideToChar { target->GetShortName() });
 
@@ -7460,10 +7449,6 @@ void Actor::PerformAttack(ieDword gameTime)
 	//will return false on any errors (eg, unusable weapon)
 	if (!GetCombatDetails(tohit, usedLeftHand, DamageBonus, speed, CriticalBonus, style, target)) {
 		return;
-	}
-
-	if (PCStats) {
-		PCStats->RegisterFavourite(weaponInfo[usedLeftHand].item->Name, Favourite::Weapon);
 	}
 
 	//if this is the first call of the round, we need to update next attack
@@ -7499,7 +7484,37 @@ void Actor::PerformAttack(ieDword gameTime)
 	Timers.nextAttack += core->Time.round_size / attacksperround;
 	Timers.lastAttack = gameTime;
 
+	performingAttack = usedLeftHand ? ATTACK_OFFH : ATTACK_MAIN;
+	pendingAttackTarget = target->GetGlobalID();
+}
+
+void Actor::FinishAttack()
+{
+	static int attackRollDiceSides = gamedata->GetMiscRule("ATTACK_ROLL_DICE_SIDES");
+	static EffectRef fx_puppetmarker_ref = { "PuppetMarker", -1 };
+
+	const bool usedLeftHand = performingAttack == ATTACK_OFFH;
+	CancelPendingAttack();
+	if (Modified[IE_AVATARREMOVAL] || ShouldStopAttack() || pendingAttackTarget != objects.LastTarget) return;
+
+	Actor* target = area->GetActorByGlobalID(pendingAttackTarget);
+	if (!target || target->GetCurrentArea() != area || target->IsInvisibleTo(this) ||
+	    (target->GetSafeStat(IE_STATE_ID) & STATE_DEAD) || !WithinPersonalRange(this, target, GetWeaponRange(usedLeftHand))) {
+		return;
+	}
+
+	const WeaponInfo& wi = weaponInfo[usedLeftHand];
+	const ITMExtHeader* hittingheader = wi.extHeader;
+	int tohit, DamageBonus, CriticalBonus, speed, style;
+	if (!hittingheader || !GetCombatDetails(tohit, usedLeftHand, DamageBonus, speed, CriticalBonus, style, target)) return;
+
+	if (!InParty && target->IsInExtendedParty()) core->GetGame()->PartyAttack = true;
+	target->AttackedBy(this);
+	if (GetStat(IE_STATE_ID) & STATE_BERSERK) BaseStats[IE_CHECKFORBERSERK] = 3;
+	if (PCStats) PCStats->RegisterFavourite(wi.item->Name, Favourite::Weapon);
+
 	std::string buffer;
+
 	//debug messages
 	if (usedLeftHand) {
 		buffer.append("(Off) ");
@@ -7928,22 +7943,11 @@ void Actor::UpdateActorState()
 	}
 
 	const auto& anim = currentStance.anim;
-	if (attackProjectile) {
-		// default so that the projectile fires if we dont have an animation for some reason
+	if (performingAttack) {
 		unsigned int frameCount = anim.empty() ? 9 : anim[0].first->GetFrameCount();
 		unsigned int currentFrame = anim.empty() ? 8 : anim[0].first->GetCurrentFrameIndex();
-
-		//IN BG1 and BG2, this is at the ninth frame... (depends on the combat bitmap, which we don't handle yet)
-		// however some critters don't have that long animations (eg. squirrel 0xC400)
-		if ((frameCount > 8 && currentFrame == 8) || (frameCount <= 8 && currentFrame == frameCount / 2)) {
-			// using LastTarget so multiattack actors do stop if scripts instruct them to
-			// LastTargetPersistent fixed the fact that you could get an "x: (critical) hit" combat message, but then
-			// no damage if the target was gone or reset. However at the same time it means we could continue
-			// attacking enemies when they turned neutral — which is worse
-			// but it's also needed for cleave and now the counter case above works with LastTargetPersistent as well,
-			// as ClearActions resets attackProjectile
-			GetCurrentArea()->AddProjectile(std::move(attackProjectile), Pos, objects.LastTargetPersistent, false);
-			attackProjectile = nullptr;
+		if (currentFrame >= (frameCount > 8 ? 8 : frameCount / 2)) {
+			FinishAttack();
 		}
 	}
 
@@ -9930,12 +9934,12 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 			// ignore timestop
 			pro->travelData.flags |= TravelData::PTF_TIMELESS;
 		}
-		attackProjectile = std::move(pro);
 		// check if critical hit needs a screenshake
 		bool pm = InParty || (target->Type == ST_ACTOR && Scriptable::As<Actor>(target)->InParty);
 		if (flags & UI_CRITICAL && CFGCache.critHitShake && pm) {
-			attackProjectile->Shake = 10;
+			pro->Shake = 10;
 		}
+		GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);
 	} else { // launch it now as we are not attacking
 		SetOrientation(Pos, target->Pos, false);
 		GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);
