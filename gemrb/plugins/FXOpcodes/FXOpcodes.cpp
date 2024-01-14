@@ -7166,8 +7166,8 @@ int fx_create_item_days(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	if (target->GetBase(IE_EA) == EA_FAMILIAR) {
 		receiver = core->GetGame()->FindPC(1);
 	}
-	// duration needs recalculating into days
-	ieWord expiry = fx->Duration - core->GetGame()->GameTime;
+	// The effect timer encodes days as seconds before duration preparation.
+	ieWord expiry = (fx->Duration - core->GetGame()->GameTime) / core->Time.defaultTicksPerSec;
 	receiver->inventory.AddSlotItemRes(fx->Resource, SLOT_ONLYINVENTORY, fx->Parameter1, fx->Parameter3, fx->Parameter4, expiry);
 	return FX_NOT_APPLIED;
 }
