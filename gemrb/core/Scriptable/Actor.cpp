@@ -350,9 +350,17 @@ void Actor::SetName(ieStrRef strref, unsigned char type)
 
 void Actor::SetAnimationID(stat_t animID)
 {
+	const bool refresh = !currentStance.anim.empty() || !currentStance.shadow.empty();
 	//if the palette is locked, then it will be transferred to the new animation
 	Holder<Palette> recover = nullptr;
 	ResRef paletteResRef;
+
+	auto newAnims = std::make_unique<CharAnimations>(animID & 0xffff, BaseStats[IE_ARMOR_TYPE]);
+	if (newAnims->ResRefBase.IsEmpty()) {
+		Log(ERROR, "Actor", "Missing animation for {}", fmt::WideToChar { GetName() });
+		return;
+	}
+
 	ClearCurrentStanceAnims();
 	if (anims) {
 		if (anims->lockPalette) {
@@ -375,12 +383,7 @@ void Actor::SetAnimationID(stat_t animID)
 		BaseStats[IE_COLORCOUNT] = 0;
 	}
 
-	anims = std::make_unique<CharAnimations>(animID & 0xffff, BaseStats[IE_ARMOR_TYPE]);
-	if (!anims || anims->ResRefBase.IsEmpty()) {
-		anims = nullptr;
-		Log(ERROR, "Actor", "Missing animation for {}", fmt::WideToChar { GetName() });
-		return;
-	}
+	anims = std::move(newAnims);
 	anims->SetOffhandRef(ShieldRef);
 	anims->SetHelmetRef(HelmetRef);
 	anims->SetWeaponRef(WeaponRef);
@@ -407,6 +410,7 @@ void Actor::SetAnimationID(stat_t animID)
 	SetBase(IE_MOVEMENTRATE, 9); // just a fallback
 	if (core->HasFeature(GFFlags::RESDATA_INI)) {
 		SetSpeed(false);
+		if (refresh) AdvanceAnimations();
 		return;
 	}
 
@@ -434,6 +438,8 @@ void Actor::SetAnimationID(stat_t animID)
 
 	// set internal speed too, since we may need it in the same tick (eg. csgolem in the bg2 intro)
 	SetSpeed(false);
+	// refreshes the stance animations as we deleted them above
+	if (refresh) AdvanceAnimations();
 }
 
 CharAnimations* Actor::GetAnims() const
