@@ -923,7 +923,7 @@ int fx_overlay(Scriptable* Owner, Actor* target, Effect* fx)
 				fx->TimingMode = FX_DURATION_INSTANT_LIMITED;
 
 				// the spells also have a pulse effect we need to adjust
-				Effect* efx = const_cast<Effect*>(target->fxqueue.HasEffectWithSource(fx_colorpulse_ref, fx->SourceRef)); // FIXME: const_cast
+				Effect* efx = target->fxqueue.HasEffectWithSource(fx_colorpulse_ref, fx->SourceRef);
 				if (efx) {
 					efx->TimingMode = FX_DURATION_ABSOLUTE;
 					ConvertTiming(efx, duration);

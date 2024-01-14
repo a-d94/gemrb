@@ -2142,6 +2142,11 @@ const Effect* EffectQueue::HasEffectWithSource(EffectRef& effectReference, const
 	return HasOpcodeWithSource(effectReference.opcode, resource);
 }
 
+Effect* EffectQueue::HasEffectWithSource(EffectRef& effectReference, const ResRef& resource)
+{
+	return const_cast<Effect*>(static_cast<const EffectQueue*>(this)->HasEffectWithSource(effectReference, resource));
+}
+
 bool EffectQueue::HasAnyDispellableEffect() const
 {
 	for (const Effect& fx : effects) {
