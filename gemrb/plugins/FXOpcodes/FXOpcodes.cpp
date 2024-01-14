@@ -1288,7 +1288,11 @@ int fx_charisma_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_CHR);
 	}
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
+		return FX_INSERT;
+	} else {
 	return FX_PERMANENT;
+	}
 }
 
 // 0x07 Color:SetPalette
@@ -1353,7 +1357,11 @@ int fx_constitution_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_CON);
 	}
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
+		return FX_INSERT;
+	} else {
 	return FX_PERMANENT;
+	}
 }
 
 // 0x0B Cure:Poison
@@ -1541,7 +1549,11 @@ int fx_dexterity_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_DEX);
 	}
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
+		return FX_INSERT;
+	} else {
 	return FX_PERMANENT;
+	}
 }
 
 // 0x10 State:Hasted
@@ -1743,7 +1755,11 @@ int fx_intelligence_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_INT);
 	}
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
+		return FX_INSERT;
+	} else {
 	return FX_PERMANENT;
+	}
 }
 
 // 0x14 State:Invisible
@@ -2385,7 +2401,11 @@ int fx_strength_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		int maxStrExtra = Clamp(gamedata->GetSpellAbilityDie(target, 2), 0, 100);
 		target->SetStat(IE_STREXTRA, maxStrExtra, 0);
 	}
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
+		return FX_INSERT;
+	} else {
 	return FX_PERMANENT;
+	}
 }
 
 // 0x2D State:Stun
@@ -2500,7 +2520,11 @@ int fx_wisdom_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_WIS);
 	}
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
+		return FX_INSERT;
+	} else {
 	return FX_PERMANENT;
+	}
 }
 
 // 0x32 Color:BriefRGB
