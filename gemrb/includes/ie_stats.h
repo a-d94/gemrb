@@ -498,7 +498,7 @@ namespace GemRB {
 
 #define IE_ETHEREALNESS    202 // also IGNOREDRAINDEATH in ees, but we don't need the stat
 #define IE_IMMUNITY        203
-#define IE_DISABLEDBUTTON  204
+#define IE_DISABLEDBUTTON  204 // A 32-bit mask cannot represent all action IDs.
 #define IE_ANIMATION_ID    205 //cd
 #define IE_STATE_ID        206
 #define IE_EXTSTATE_ID     207 //used in how/iwd2
