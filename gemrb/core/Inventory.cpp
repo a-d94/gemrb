@@ -1855,21 +1855,29 @@ bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int 
 		Never // shouldn't id
 	};
 
+	const bool useUnequipped = core->GetDictionary().Get("Use Unequipped Items", 0);
+	static EffectRef learnSpell = { "Spell:Learn", -1 };
+	const int learnOpcode = EffectQueue::ResolveEffect(learnSpell);
 	int pos = 0;
 	int actual = 0;
-	for (unsigned int idx = 0; idx < Slots.size(); idx++) {
-		if (!core->QuerySlotEffects(idx)) {
-			continue;
-		}
+	const auto appendSlot = [&](unsigned int idx, bool equipped) {
 		CREItem* slot;
 
 		const Item* itm = GetItemPointer(idx, slot);
-		if (!itm) {
-			continue;
+		if (!itm) return false;
+		if (!equipped && Owner->Unusable(itm) != HCStrings::count) {
+			gamedata->FreeItem(itm, slot->ItemResRef, false);
+			return false;
 		}
 		for (size_t ehc = 0; ehc < itm->extHeaders.size(); ++ehc) {
 			const ITMExtHeader* extHeader = &itm->extHeaders[ehc];
 			if (extHeader->Location != ITEM_LOC_EQUIPMENT) {
+				continue;
+			}
+			// don't show scribe scroll features, they don't work properly from
+			// the action bar
+			const auto& effects = extHeader->features;
+			if (effects.size() == 1 && effects[0]->Opcode == static_cast<ieDword>(learnOpcode)) {
 				continue;
 			}
 			//skipping if we cannot use the item
@@ -1908,6 +1916,16 @@ bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int 
 			pos++;
 		}
 		gamedata->FreeItem(itm, slot->ItemResRef, false);
+		return false;
+	};
+
+	for (unsigned int idx = 0; idx < Slots.size(); ++idx) {
+		if (core->QuerySlotEffects(idx) && appendSlot(idx, true)) return true;
+	}
+	if (useUnequipped) {
+		for (unsigned int idx = 0; idx < Slots.size(); ++idx) {
+			if (!core->QuerySlotEffects(idx) && appendSlot(idx, false)) return true;
+		}
 	}
 
 	return false;
