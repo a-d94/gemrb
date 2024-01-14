@@ -8794,8 +8794,7 @@ static PyObject* GemRB_GetInventoryInfo(PyObject* /*self*/, PyObject* args)
 	PyDict_SetItemString(dict, "FistSlot", DecRef(PyLong_FromLong, Inventory::GetFistSlot()));
 	PyDict_SetItemString(dict, "WeaponSlot", DecRef(PyLong_FromLong, Inventory::GetWeaponSlot()));
 	PyDict_SetItemString(dict, "UsedSlot", DecRef(PyLong_FromLong, actor->inventory.GetEquippedSlot()));
-	std::vector<ItemExtHeader> itemData;
-	PyDict_SetItemString(dict, "HasEquippedAbilities", DecRef(PyBool_FromLong, actor->inventory.GetEquipmentInfo(itemData, 0, 0)));
+	PyDict_SetItemString(dict, "HasEquippedAbilities", DecRef(PyBool_FromLong, actor->inventory.GetEquipmentInfo(nullptr, 0, 0)));
 	return dict;
 }
 
@@ -10643,20 +10642,18 @@ static PyObject* GemRB_Window_SetupEquipmentIcons(PyObject* self, PyObject* args
 	GET_GAME();
 	GET_ACTOR_GLOBAL();
 
-	// -1 because of the left/right scroll icons
-	static std::vector<ItemExtHeader> ItemArray(GUIBT_COUNT);
-	bool more = actor->inventory.GetEquipmentInfo(ItemArray, Start, GUIBT_COUNT - (Start ? 1 : 0));
-	int i;
-	if (Start || more) {
-		Button* btn = GetControl<Button>(Offset, win);
-		if (!btn || btn->ControlType != IE_GUI_BUTTON) {
-			return RuntimeError("Cannot set action button!\n");
-		}
-		const PyObject* ret = SetActionIcon(btn, dict, ACT_LEFT, 0);
-		if (!ret) {
-			return nullptr;
-		}
-	}
+	constexpr int pageSize = GUIBT_COUNT - 2;
+	std::array<ItemExtHeader, GUIBT_COUNT> items {};
+	const bool more = actor->inventory.GetEquipmentInfo(items.data(), Start, Start ? pageSize : GUIBT_COUNT);
+	const bool paged = Start || more;
+	const auto clearButton = [](Button* btn) {
+		btn->SetPicture(nullptr);
+		btn->SetAction(nullptr, Control::Click, GEM_MB_ACTION, 0, 1);
+		btn->SetAction(nullptr, Control::Click, GEM_MB_MENU, 0, 1);
+		btn->SetState(Button::State::DISABLED);
+		btn->SetFlags(IE_GUI_BUTTON_NO_IMAGE, BitOp::SET);
+		btn->SetTooltip(u"");
+	};
 	// pst doesn't have a file, but uses the float window instead any way
 	auto bam = gamedata->GetFactoryResourceAs<const AnimationFactory>(GUIResRef[9], IE_BAM_CLASS_ID);
 	if (!bam) {
@@ -10664,17 +10661,27 @@ static PyObject* GemRB_Window_SetupEquipmentIcons(PyObject* self, PyObject* args
 	}
 
 	bool foundAny = false;
-	for (i = 0; i < GUIBT_COUNT - (more ? 1 : 0); i++) {
-		Button* btn = GetControl<Button>(i + Offset + (Start ? 1 : 0), win);
+	for (int i = 0; i < GUIBT_COUNT; ++i) {
+		Button* btn = GetControl<Button>(Offset + i, win);
+		const bool arrow = paged && (i == 0 || i == GUIBT_COUNT - 1);
 		if (!btn || btn->ControlType != IE_GUI_BUTTON) {
-			Log(ERROR, "GUIScript", "Button {} not found!", i + Offset + (Start ? 1 : 0));
+			if (arrow) return RuntimeError("Cannot set scroll action button!\n");
+			Log(ERROR, "GUIScript", "Button {} not found!", Offset + i);
 			continue;
 		}
-		PyObject* Function = PyDict_GetItemString(dict, "EquipmentPressed");
-		btn->SetAction(PythonControlCallback(Function), Control::Click, GEM_MB_ACTION, 0, 1);
-		btn->BindDictVariable("Equipment", Start + i);
+		if (arrow) {
+			const bool left = i == 0;
+			if (left ? Start > 0 : more) {
+				if (!SetActionIcon(btn, dict, left ? ACT_LEFT : ACT_RIGHT, i + 1)) return nullptr;
+				btn->SetState(Button::State::UNPRESSED);
+			} else {
+				clearButton(btn);
+			}
+			continue;
+		}
 
-		const ItemExtHeader& item = ItemArray[i];
+		const int pageIndex = i - (paged ? 1 : 0);
+		const ItemExtHeader& item = items[pageIndex];
 		Holder<Sprite2D> Picture;
 
 		if (!item.UseIcon.IsEmpty()) {
@@ -10686,11 +10693,12 @@ static PyObject* GemRB_Window_SetupEquipmentIcons(PyObject* self, PyObject* args
 		}
 
 		if (!Picture) {
-			btn->SetState(Button::State::DISABLED);
-			btn->SetFlags(IE_GUI_BUTTON_NO_IMAGE, BitOp::SET);
-			btn->SetTooltip(u"");
+			clearButton(btn);
 		} else {
 			foundAny = true;
+			btn->SetAction(PythonControlCallback(PyDict_GetItemString(dict, "EquipmentPressed")), Control::Click, GEM_MB_ACTION, 0, 1);
+			btn->SetAction(nullptr, Control::Click, GEM_MB_MENU, 0, 1);
+			btn->BindDictVariable("Equipment", Start + pageIndex);
 			SetButtonCycle(bam, btn, 0, ButtonImage::Unpressed);
 			SetButtonCycle(bam, btn, 1, ButtonImage::Pressed);
 			SetButtonCycle(bam, btn, 2, ButtonImage::Selected);
@@ -10709,18 +10717,7 @@ static PyObject* GemRB_Window_SetupEquipmentIcons(PyObject* self, PyObject* args
 		}
 	}
 
-	if (more) {
-		Button* btn = GetControl<Button>(i + Offset + 1, win);
-		if (!btn || btn->ControlType != IE_GUI_BUTTON) {
-			return RuntimeError("Cannot set action button!\n");
-		}
-		const PyObject* ret = SetActionIcon(btn, dict, ACT_RIGHT, i + 1);
-		if (!ret) {
-			return nullptr;
-		}
-	}
-
-	if (!foundAny) core->ResetActionBar();
+	if (!foundAny && !paged) core->ResetActionBar();
 
 	Py_RETURN_NONE;
 }
@@ -11358,15 +11355,13 @@ static PyObject* GemRB_UseItem(PyObject* /*self*/, PyObject* args)
 	GET_GAMECONTROL();
 	GET_ACTOR_GLOBAL();
 
-	std::vector<ItemExtHeader> itemData(1);
 	ItemExtHeader itemdata;
 	int flags = 0;
 
 	switch (slot) {
 		case -1:
 			//some equipment
-			actor->inventory.GetEquipmentInfo(itemData, header, 1);
-			itemdata = itemData[0];
+			actor->inventory.GetEquipmentInfo(&itemdata, header, 1);
 			break;
 		case -2:
 			//quickslot

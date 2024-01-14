@@ -698,20 +698,25 @@ def ActionRightPressed ():
 
 	Used primarily for spell selection."""
 
-	pc = GemRB.GameGetFirstSelectedActor ()
 	TopIndex = GemRB.GetVar ("TopIndex")
+	level = GemRB.GetVar ("ActionLevel")
+	if level == UAW_EQUIPMENT:
+		# Equipment arrows are drawn only when there is another page.
+		GemRB.SetVar ("TopIndex", TopIndex + 10)
+		UpdateActionsWindow ()
+		return
+
+	pc = GemRB.GameGetFirstSelectedActor ()
 	Type = GemRB.GetVar ("Type")
-	print("Type:", Type)
 	# Type is a bitfield if there is no level given
 	# This is to make sure cleric/mages get all spells listed
-	if GemRB.GetVar ("ActionLevel") == UAW_ALLMAGE:
+	if level == UAW_ALLMAGE:
 		if Type == 3:
 			Max = len(Spellbook.GetKnownSpells (pc, IE_SPELL_TYPE_PRIEST) + Spellbook.GetKnownSpells (pc, IE_SPELL_TYPE_WIZARD))
 		else:
 			Max = GemRB.GetKnownSpellsCount (pc, Type, -1) # this can handle only one type at a time
 	else:
 		Max = GemRB.GetMemorizedSpellsCount(pc, Type, -1, 1)
-	print("Max:", Max)
 	TopIndex += 10
 	if TopIndex > Max - 10:
 		if Max>10:

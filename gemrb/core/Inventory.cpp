@@ -1846,8 +1846,8 @@ bool Inventory::EquipBestWeapon(int flags)
 	return equipped;
 }
 
-// returns true if there are more item usages not fitting in given vector
-bool Inventory::GetEquipmentInfo(std::vector<ItemExtHeader>& headerList, int startindex, int count) const
+// Returns true if there are more item abilities than fit in the output buffer.
+bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int count) const
 {
 	enum class IDNeeded {
 		No, // id is not important

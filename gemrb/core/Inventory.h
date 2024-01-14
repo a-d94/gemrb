@@ -310,8 +310,8 @@ public:
 	bool CanEquipRanged(int& maxDamage, ieDword& bestSlot) const;
 	/** Equips best weapon */
 	bool EquipBestWeapon(int flags);
-	/** returns the struct of the usable items, returns true if there are more */
-	bool GetEquipmentInfo(std::vector<ItemExtHeader>& headerList, int startindex, int count) const;
+	/** Writes up to count usable abilities to headers and returns true if there are more. */
+	bool GetEquipmentInfo(ItemExtHeader* headers, int startindex, int count) const;
 	/** returns the exclusion bits */
 	ieDword GetEquipExclusion(int index) const;
 	/** returns if a slot is temporarily blocked */
