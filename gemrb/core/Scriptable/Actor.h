@@ -644,6 +644,8 @@ public:
 	void SetPosition(const Point& nmptTarget, bool jump, const Size& radius = Size(), int size = -1);
 	/** you better use SetStat, this stuff is only for special cases*/
 	void SetAnimationID(stat_t animID);
+	/** called on armour level change */
+	void SetArmourLevelAnimation(ieDword armourLevel);
 	/** returns the animations */
 	CharAnimations* GetAnims() const;
 	/** returns the gender of actor for cg sound - illusions are tricky */
