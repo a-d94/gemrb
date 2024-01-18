@@ -1099,7 +1099,7 @@ bool AREImporter::GetActor(DataStream* str, PluginHolder<ActorMgr> actorMgr, Map
 
 	// actually, Flags&1 signs that the creature
 	// is not loaded yet, so !(Flags&1) means it is embedded
-	bool embedded = creOffset != 0 && !(flags & AF_CRE_NOT_LOADED);
+	const bool embedded = creOffset != 0 && creSize != 0 && !(flags & AF_CRE_NOT_LOADED);
 	if (embedded) {
 		creFile = SliceStream(str, creOffset, creSize, true);
 	} else {
