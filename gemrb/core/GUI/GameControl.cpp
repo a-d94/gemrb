@@ -1916,9 +1916,8 @@ void GameControl::TryToCast(Actor* source, const Actor* tgt)
 	}
 	source->Stop();
 
-	// cannot target spells on invisible or sanctuaried creatures
-	// invisible actors are invisible, so this is usually impossible by itself, but improved invisibility changes that
-	if (source != tgt && tgt->Untargetable(spellName, source)) {
+	// Invisibility blocks casts on other living actors, not corpse-targeted casts such as Raise Dead.
+	if (source != tgt && tgt->ValidTarget(GA_NO_DEAD) && tgt->Untargetable(spellName, source)) {
 		displaymsg->DisplayConstantStringName(HCStrings::NoSeeNoCast, GUIColors::RED, source);
 		ResetTargetMode();
 		return;
