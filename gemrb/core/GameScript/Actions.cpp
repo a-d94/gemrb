@@ -4339,18 +4339,19 @@ void GameScript::TakeItemReplace(Scriptable* Sender, Holder<Action> parameters)
 		return;
 	}
 
-	CREItem* item;
-	int slot = scr->inventory.RemoveItem(parameters->string1Parameter, IE_INV_ITEM_UNDROPPABLE, &item);
-	if (!item) {
-		item = new CREItem();
-	}
-	if (!CreateItemCore(item, parameters->resref0Parameter, -1, 0, 0)) {
-		delete item;
+	CREItem* oldItem;
+	const int slot = scr->inventory.RemoveItem(parameters->string1Parameter, IE_INV_ITEM_UNDROPPABLE, &oldItem);
+	delete oldItem;
+
+	// The replacement must recalculate its own weight and derived inventory flags.
+	auto* replacement = new CREItem();
+	if (!CreateItemCore(replacement, parameters->resref0Parameter, -1, 0, 0)) {
+		delete replacement;
 		return;
 	}
-	if (ASI_SUCCESS != scr->inventory.AddSlotItem(item, slot)) {
+	if (ASI_SUCCESS != scr->inventory.AddSlotItem(replacement, slot)) {
 		Map* map = scr->GetCurrentArea();
-		map->AddItemToLocation(Sender->Pos, item);
+		map->AddItemToLocation(Sender->Pos, replacement);
 	}
 }
 
