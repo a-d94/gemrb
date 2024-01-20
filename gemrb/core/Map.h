@@ -315,6 +315,8 @@ private:
 	std::vector<WallPolygonGroup> wallGroups;
 	std::list<std::unique_ptr<VEFObject>> vvcCells;
 	std::list<std::unique_ptr<Projectile>> projectiles;
+	std::list<std::unique_ptr<Projectile>> nestedInstantProjectiles;
+	bool updatingProjectiles = false;
 	std::list<Particles*> particles;
 	std::vector<Entrance*> entrances;
 	std::vector<Ambient*> ambients;

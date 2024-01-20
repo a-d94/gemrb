@@ -1591,6 +1591,10 @@ void Map::UpdateEffects()
 
 void Map::UpdateProjectiles()
 {
+	// Bound same-update spell chains. Anything left resumes through the normal queue.
+	unsigned int nestedBudget = 1024;
+	std::list<std::unique_ptr<Projectile>> updatedNested;
+	updatingProjectiles = core->GetDictionary().Get("Resolve instant projectiles in cast order", 0);
 	for (auto it = projectiles.begin(); it != projectiles.end();) {
 		(*it)->Update();
 		if ((*it)->IsStillIntact()) {
@@ -1599,6 +1603,25 @@ void Map::UpdateProjectiles()
 			it->reset();
 			it = projectiles.erase(it);
 		}
+		while (!nestedInstantProjectiles.empty() && nestedBudget) {
+			--nestedBudget;
+			auto pending = nestedInstantProjectiles.begin();
+			(*pending)->Update();
+			if ((*pending)->IsStillIntact()) {
+				updatedNested.splice(updatedNested.end(), nestedInstantProjectiles, pending);
+			} else {
+				nestedInstantProjectiles.erase(pending);
+			}
+		}
+	}
+	updatingProjectiles = false;
+	updatedNested.splice(updatedNested.end(), nestedInstantProjectiles);
+	while (!updatedNested.empty()) {
+		const int height = updatedNested.front()->GetHeight();
+		const auto after = std::find_if(projectiles.begin(), projectiles.end(), [height](const auto& active) {
+			return active->GetHeight() > height;
+		});
+		projectiles.splice(after, updatedNested, updatedNested.begin());
 	}
 }
 
@@ -2458,10 +2481,17 @@ void Map::SortQueues()
 // adding projectile in order, based on its height parameter
 Projectile* Map::AddProjectile(std::unique_ptr<Projectile> pro)
 {
-	int height = pro->GetHeight();
+	const bool castOrder = core->GetDictionary().Get("Resolve instant projectiles in cast order", 0);
+	if (castOrder && updatingProjectiles && !pro->Speed && !pro->Extension) {
+		nestedInstantProjectiles.push_back(std::move(pro));
+		return nestedInstantProjectiles.back().get();
+	}
+
+	const int height = pro->GetHeight();
 	proIterator iter;
 	for (iter = projectiles.begin(); iter != projectiles.end(); iter++) {
-		if ((*iter)->GetHeight() >= height) break;
+		const int otherHeight = (*iter)->GetHeight();
+		if (otherHeight > height || (!castOrder && otherHeight == height)) break;
 	}
 	return projectiles.insert(iter, std::move(pro))->get();
 }
