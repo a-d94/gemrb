@@ -3740,16 +3740,16 @@ int fx_turn_undead(Scriptable* Owner, Actor* target, Effect* fx)
 	return FX_APPLIED;
 }
 
-static int MaybeTransformTo(EffectRef& ref, Effect* fx)
+static void ScheduleItemRemoval(Actor* receiver, const Effect* fx, EffectRef& ref, const ResRef& resource)
 {
-	if ((fx->TimingMode & 0xff) == FX_DURATION_INSTANT_LIMITED) {
-		// if this effect has expiration, then it will remain as a remove_item or remove_inventory_item
-		// on the effect queue, inheriting all the parameters
-		fx->Opcode = EffectQueue::ResolveEffect(ref);
-		fx->TimingMode = FX_DURATION_DELAY_PERMANENT;
-		return FX_APPLIED;
-	}
-	return FX_NOT_APPLIED;
+	if ((fx->TimingMode & 0xff) != FX_DURATION_INSTANT_LIMITED) return;
+
+	auto removal = EffectQueue::CreateEffectCopy(fx, ref, fx->Parameter1, fx->Parameter2);
+	// The creation effect's Duration was already converted to an absolute expiry.
+	removal->TimingMode = FX_DURATION_DELAY_PERMANENT;
+	removal->FirstApply = 0;
+	removal->Resource = resource;
+	receiver->fxqueue.AddEffect(std::move(removal));
 }
 
 // 0x6f Item:CreateMagic
@@ -3779,7 +3779,8 @@ int fx_create_magic_item(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	if (!itm) return FX_NOT_APPLIED;
 	target->inventory.SetEquippedSlot(slot - Inventory::GetWeaponSlot(), 0, itm->EquippingFeatureCount == 0);
 	gamedata->FreeItem(itm, fx->Resource);
-	return MaybeTransformTo(fx_remove_item_ref, fx);
+	ScheduleItemRemoval(target, fx, fx_remove_item_ref, fx->Resource);
+	return FX_NOT_APPLIED;
 }
 
 // 0x70 Item:Remove
@@ -4046,12 +4047,8 @@ int fx_create_inventory_item(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		receiver = core->GetGame()->FindPC(1);
 	}
 	receiver->inventory.AddSlotItemRes(*refs[choice], SLOT_ONLYINVENTORY, fx->Parameter1, fx->Parameter3, fx->Parameter4);
-	// it also set CREItem::Expired, but that appears to be useless, since fx_remove_inventory_item_ref is queued as well
-	// with the same effective timing
-
-	int ret = MaybeTransformTo(fx_remove_inventory_item_ref, fx);
-	if (ret == FX_APPLIED) fx->Resource = *refs[choice];
-	return ret;
+	ScheduleItemRemoval(receiver, fx, fx_remove_inventory_item_ref, *refs[choice]);
+	return FX_NOT_APPLIED;
 }
 
 // 0x7b Item:RemoveInventory
@@ -4695,10 +4692,9 @@ int fx_display_portrait_icon(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 //0x8f Item:CreateInSlot
 int fx_create_item_in_slot(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
-	// print("fx_create_item_in_slot(%2d): Button: %d", fx->Opcode, fx->Parameter2);
-	//create item and set it in target's slot
 	target->inventory.SetSlotItemRes(fx->Resource, core->QuerySlot(fx->Parameter2), fx->Parameter1, fx->Parameter3, fx->Parameter4);
-	return MaybeTransformTo(fx_remove_item_ref, fx);
+	ScheduleItemRemoval(target, fx, fx_remove_item_ref, fx->Resource);
+	return FX_NOT_APPLIED;
 }
 
 // 0x90 DisableButton
