@@ -1805,6 +1805,11 @@ static void InitActorTables()
 		maximum_values[IE_ARMORCLASS] = 199;
 	}
 
+	const unsigned int thiefSkillCap = core->GetDictionary().Get("Thief skills above 100", 0) ? 255 : 100;
+	for (const auto stat : { IE_HIDEINSHADOWS, IE_DETECTILLUSIONS, IE_SETTRAPS }) {
+		maximum_values[stat] = thiefSkillCap;
+	}
+
 	//initializing the vvc resource references
 	tm = gamedata->LoadTable("damage");
 	if (tm) {
