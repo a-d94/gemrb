@@ -303,14 +303,16 @@ int DialogHandler::DialogChooseTransition(unsigned int choose, Scriptable*& targ
 	// (it seems harmless doing it in non-HoW too, since other versions would just break in such a situation)
 	core->SetCutSceneMode(false);
 
-	// displaying dialog for selected option
-	int si = tr->stateIndex;
-	// follow external linkage, if required
+	const int si = tr->stateIndex;
 	if (tr->Dialog.IsEmpty() || tr->Dialog == dlg->resRef) {
 		return si;
 	}
 
-	// target should be recalculated!
+	// The old speaker's response can arrange the new speaker's dialog.
+	if (!tr->actions.empty()) {
+		target->ImmediateEvent();
+		target->ProcessActions();
+	}
 	target->LeftDialog();
 	Scriptable* tgt = nullptr;
 	tgta = nullptr;
