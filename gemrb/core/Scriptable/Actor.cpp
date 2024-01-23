@@ -1865,6 +1865,12 @@ static void InitActorTables()
 		}
 	}
 
+	if (core->GetDictionary().Get("Weapon-focused default action bar", 0)) {
+		DefaultButtons[3] = ACT_WEAPON3;
+		DefaultButtons[4] = ACT_WEAPON4;
+		DefaultButtons[5] = ACT_QSPELL1;
+	}
+
 	tm = gamedata->LoadTable("qslots");
 	GUIBTDefaults.resize(classcount + 1);
 
@@ -5854,7 +5860,7 @@ void Actor::SetPersistent(int partyslot)
 	for (int i = 0; i < 4; i++) {
 		SetupQuickSlot(i + ACT_WEAPON1, Inventory::GetWeaponSlot(i), 0);
 	}
-	// call ReinitQuickSlots here if something needs it
+	if (core->GetDictionary().Get("Weapon-focused default action bar", 0)) ReinitQuickSlots();
 }
 
 void Actor::DestroySelf()
@@ -9178,8 +9184,15 @@ void Actor::GetActionButtonRow(ActionButtonRow& ar)
 {
 	//at this point, we need the stats for the action button row
 	//only controlled creatures (and pcs) get it
+	const bool needsButtons = !PCStats || PCStats->QSlots[0] == 0xff;
 	CreateStats();
 	InitButtons(GetActiveClass(), false);
+	if (needsButtons && core->GetDictionary().Get("Weapon-focused default action bar", 0)) {
+		for (int i = 0; i < 4; ++i) {
+			if (PCStats->QuickWeaponSlots[i] == 0xffff) SetupQuickSlot(i + ACT_WEAPON1, Inventory::GetWeaponSlot(i), 0);
+		}
+		ReinitQuickSlots();
+	}
 	for (int i = 0; i < GUIBT_COUNT; i++) {
 		ar[i] = IWD2GemrbQslot(i);
 	}
