@@ -1797,7 +1797,13 @@ Region GameControl::Viewport() const
 //generate action code for source actor to try to attack a target
 void GameControl::TryToAttack(Actor* source, const Actor* tgt) const
 {
-	if (source->GetStat(IE_SEX) == SEX_ILLUSION) return;
+	if (source->GetStat(IE_SEX) == SEX_ILLUSION) {
+		const auto& gameType = core->config.GameType;
+		constexpr int wizardEyeClass = 0xd2; // WIZARDEYE in BG2 class.ids
+		if ((gameType != "bg2" && gameType != "bg2ee") ||
+		    !core->GetDictionary().Get("BG2 illusions can attack", 0) ||
+		    source->GetStat(IE_CLASS) == wizardEyeClass) return;
+	}
 	source->CommandActor(GenerateActionDirect("NIDSpecial3()", tgt));
 }
 
