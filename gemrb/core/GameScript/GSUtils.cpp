@@ -1413,6 +1413,9 @@ void MoveBetweenAreasCore(Actor* actor, const ResRef& area, const Point& positio
 	}
 	// should this perhaps be a 'selected' check or similar instead?
 	if (actor->InParty) {
+		if (core->GetDictionary().Get("Familiars follow all Player1 teleports", 0) && actor == game->GetPC(0, false)) {
+			game->MoveFamiliars(actor->AreaName, actor->Pos, face);
+		}
 		GameControl* gc = core->GetGameControl();
 		gc->SetScreenFlags(ScreenFlags::CenterOnActor, BitOp::OR);
 	}
@@ -2713,7 +2716,7 @@ void MoveGlobalObjectCore(Scriptable* Sender, const Holder<Action> parameters, i
 	if (actor->Persistent() || !CreateMovementEffect(actor, map->GetScriptRef(), dest, 0)) {
 		MoveBetweenAreasCore(actor, map->GetScriptRef(), dest, -1, true);
 		const Actor* protagonist = core->GetGame()->GetPC(0, false);
-		if (actor == protagonist) {
+		if (actor == protagonist && !core->GetDictionary().Get("Familiars follow all Player1 teleports", 0)) {
 			core->GetGame()->MoveFamiliars(map->GetScriptRef(), dest, -1);
 		}
 	}
