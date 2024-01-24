@@ -260,6 +260,7 @@ public:
 	Holder<ProjectileExtension> Extension;
 	Holder<Palette> palette = nullptr;
 	int form = 0; // gemrb extension
+	bool QueueInCastOrder = false;
 
 private:
 	ResRef smokebam;

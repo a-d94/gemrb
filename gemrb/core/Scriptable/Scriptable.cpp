@@ -805,7 +805,7 @@ void Scriptable::ModifyProjectile(std::unique_ptr<Projectile>& pro, Spell* spl, 
 	}
 }
 
-void Scriptable::CreateProjectile(const ResRef& spellResRef, ieDword tgt, int level, bool fake)
+void Scriptable::CreateProjectile(const ResRef& spellResRef, ieDword tgt, int level, bool fake, int projectileSpeed)
 {
 	const Spell* splBase = gamedata->GetSpell(spellResRef);
 	Spell spl(*splBase);
@@ -859,6 +859,10 @@ void Scriptable::CreateProjectile(const ResRef& spellResRef, ieDword tgt, int le
 		assert(pro);
 		if (caster) {
 			ModifyProjectile(pro, &spl, tgt, level);
+		}
+		if (projectileSpeed >= 0) {
+			pro->Speed = projectileSpeed;
+			pro->QueueInCastOrder = true;
 		}
 		// only one wall of the same type can be up at the same time
 		if (pro->ExtFlags & PEF_WALL && !area->IsProjectileUnique(pro->GetType())) {
@@ -1031,7 +1035,7 @@ void Scriptable::CastSpellPointEnd(int level, bool keepStance)
 	ResetCastingState(caster);
 }
 
-void Scriptable::CastSpellEnd(int level, bool keepStance)
+void Scriptable::CastSpellEnd(int level, bool keepStance, int projectileSpeed)
 {
 	const Spell* spl = gamedata->GetSpell(SpellResRef); // this was checked before we got here
 	if (!spl) {
@@ -1079,7 +1083,7 @@ void Scriptable::CastSpellEnd(int level, bool keepStance)
 	}
 
 	//if the projectile doesn't need to follow the target, then use the target position
-	CreateProjectile(SpellResRef, objects.LastSpellTarget, level, GetSpellDistance(SpellResRef, this) == 0x7fffffff);
+	CreateProjectile(SpellResRef, objects.LastSpellTarget, level, GetSpellDistance(SpellResRef, this) == 0x7fffffff, projectileSpeed);
 
 	// the original engine saves lasttrigger only in case of SpellCast, so we have to differentiate
 	ieDword oldLastTrigger = objects.LastTrigger;
@@ -1251,7 +1255,7 @@ void Scriptable::DirectlyCastSpellPoint(const Point& target, const ResRef& spell
 
 // shortcut for internal use
 // if any user needs casting time support, they should use Spell* actions directly
-void Scriptable::DirectlyCastSpell(Scriptable* target, const ResRef& spellRef, int level, bool keepStance, bool deplete)
+void Scriptable::DirectlyCastSpell(Scriptable* target, const ResRef& spellRef, int level, bool keepStance, bool deplete, int projectileSpeed)
 {
 	if (!gamedata->Exists(spellRef, IE_SPL_CLASS_ID)) {
 		return;
@@ -1264,7 +1268,7 @@ void Scriptable::DirectlyCastSpell(Scriptable* target, const ResRef& spellRef, i
 
 	SetSpellResRef(spellRef);
 	CastSpell(target, deplete, true, true, level);
-	CastSpellEnd(level, keepStance);
+	CastSpellEnd(level, keepStance, projectileSpeed);
 
 	objects.LastTargetPos = TmpPos;
 	objects.LastSpellTarget = TmpTarget;

@@ -2491,7 +2491,7 @@ Projectile* Map::AddProjectile(std::unique_ptr<Projectile> pro)
 	proIterator iter;
 	for (iter = projectiles.begin(); iter != projectiles.end(); iter++) {
 		const int otherHeight = (*iter)->GetHeight();
-		if (otherHeight > height || (!castOrder && otherHeight == height)) break;
+		if (otherHeight > height || (!castOrder && !pro->QueueInCastOrder && otherHeight == height)) break;
 	}
 	return projectiles.insert(iter, std::move(pro))->get();
 }

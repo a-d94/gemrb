@@ -7313,9 +7313,10 @@ int fx_activate_spell_sequencer(Scriptable* Owner, Actor* target, Effect* fx)
 	// Consume the store before dispatch, which may apply more effects to the caster.
 	const std::array<ResRef, 4> spells { sequencer->Resource, sequencer->Resource2, sequencer->Resource3, sequencer->Resource4 };
 	const int casterLevel = fx->CasterLevel;
+	const int projectileSpeed = core->GetDictionary().Get("Consistent sequencer projectile speed", 0) ? 30 : -1;
 	sequencer->TimingMode = FX_DURATION_JUST_EXPIRED;
 	for (const auto& spell : spells) {
-		Owner->DirectlyCastSpell(target, spell, casterLevel, false, false);
+		Owner->DirectlyCastSpell(target, spell, casterLevel, false, false, projectileSpeed);
 	}
 	return FX_NOT_APPLIED;
 }
