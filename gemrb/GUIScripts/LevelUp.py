@@ -600,6 +600,11 @@ def ReactivateBaseClass ():
 				if Spellbook.HasSpell (pc, IE_SPELL_TYPE_PRIEST, i, Learnable[k]) < 0: # only write it if we don't yet know it
 					GemRB.LearnSpell(pc, Learnable[k])
 
+		if (GameCheck.IsBG2OrEE() and ClassName == "RANGER" and
+				GUICommon.GetClassRowName (Classes[0], "class") == "CLERIC" and
+				GemRB.GetVar ("Ranger cleric spell setting") == 2):
+			Spellbook.LearnRangerClericSpells (pc)
+
 def GetNewSpells(actor, Classes, Level, LevelDiff, Kit=0):
 	'''Scan each class for new memorizable spells. Values are stored in the global variables'''
 
@@ -672,8 +677,17 @@ def SaveNewSpells():
 			if NewWSpells[i] > 0: # we have new spells, so update
 				GemRB.SetMemorizableSpellsCount(pc, NewWSpells[i], IE_SPELL_TYPE_WIZARD, i)
 
+	mode = GemRB.GetVar ("Ranger cleric spell setting") if GameCheck.IsBG2OrEE() else 1
+	rangerIndex = None
+	if mode == 0 and NumClasses == 2:
+		classNames = [GUICommon.GetClassRowName (cls, "class") for cls in Classes[:NumClasses]]
+		if set(classNames) == {"CLERIC", "RANGER"}:
+			rangerIndex = classNames.index ("RANGER")
+
 	# save our number of memorizable priest spells
 	if DeltaDSpells <= 0: # druids and clerics count
+		if rangerIndex is not None:
+			Spellbook.LearnRangerClericSpells (pc, Level[rangerIndex])
 		return
 
 	for i in range (len(NewDSpells)):
@@ -688,6 +702,8 @@ def SaveNewSpells():
 
 		# learn all the spells we're given, but don't have, up to our given casting level
 		for j in range(NumClasses):
+			if j == rangerIndex:
+				continue
 			TmpClassName = GUICommon.GetClassRowName (Classes[j], "class")
 			IsDruid = CommonTables.ClassSkills.GetValue (TmpClassName, "DRUIDSPELL", GTV_STR)
 			IsCleric = CommonTables.ClassSkills.GetValue (TmpClassName, "CLERICSPELL", GTV_STR)
@@ -699,3 +715,11 @@ def SaveNewSpells():
 				ClassFlag = Spellbook.GetClassFlag (IsCleric)
 
 			Spellbook.LearnPriestSpells (pc, i + 1, ClassFlag)
+
+	if rangerIndex is not None:
+		# The available cleric slots may have increased during this level-up.
+		Spellbook.LearnRangerClericSpells (pc, Level[rangerIndex])
+	if (mode == 2 and IsDual and Level[0] - LevelDiff[0] > Level[1] and
+			GUICommon.GetClassRowName (Classes[0], "class") == "CLERIC" and
+			GUICommon.GetClassRowName (Classes[1], "class") == "RANGER"):
+		Spellbook.LearnRangerClericSpells (pc)

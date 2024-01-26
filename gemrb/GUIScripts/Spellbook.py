@@ -770,6 +770,19 @@ def LearnPriestSpells (pc, level, mask, baseClassName = -1):
 	return
 
 
+def LearnRangerClericSpells (pc, rangerLevel=None):
+	# A reactivated, unrestricted dual class can use every available cleric slot.
+	tableName = CommonTables.ClassSkills.GetValue ("RANGER", "DRUIDSPELL", GTV_STR)
+	progression = GemRB.LoadTable (GetPriestSpellTable (tableName)) if rangerLevel is not None else None
+	for level in range (7, 0, -1):
+		if not GemRB.GetMemorizableSpellsCount (pc, IE_SPELL_TYPE_PRIEST, level - 1, 0):
+			continue
+		if progression and not progression.GetValue (str(rangerLevel), str(level), GTV_INT):
+			continue
+		LearnPriestSpells (pc, level, GetClassFlag (tableName))
+		return
+
+
 def RemoveKnownSpells (pc, spelltype, level1=1, level2=1, noslots=0, kit=0):
 	"""Removes all known spells of a given type between two spell levels.
 

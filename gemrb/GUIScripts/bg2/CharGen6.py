@@ -57,11 +57,13 @@ def OnLoad():
 		return
 
 	ClassFlag = Spellbook.GetClassFlag (TableName)
+	restrictRanger = ClassName == "CLERIC_RANGER" and GemRB.GetVar ("Ranger cleric spell setting") == 0
 	if DruidTable != "*" and TableName == "*": # only druid spells
 		ClassFlag = Spellbook.GetClassFlag (DruidTable)
 		TableName = Spellbook.GetPriestSpellTable (DruidTable)
 	elif DruidTable != "*" and TableName != "*": # cleric and druid spells
-		ClassFlag = 0
+		if not restrictRanger:
+			ClassFlag = 0
 	else: # only cleric spells
 		pass
 
@@ -93,5 +95,10 @@ def OnLoad():
 			if GemRB.GetMemorizableSpellsCount (MyChar, IE_SPELL_TYPE_PRIEST, level, 0) <= 0:
 				Spellbook.LearnPriestSpells (MyChar, level, ClassFlag)
 				break
+		if restrictRanger:
+			for i in range (IsMulti[0]):
+				if GUICommon.GetClassRowName (IsMulti[i + 1], "class") == "RANGER":
+					Spellbook.LearnRangerClericSpells (MyChar, Levels[i])
+					break
 	CharGenCommon.DisplayOverview (6)
 	return
