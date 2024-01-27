@@ -4692,7 +4692,7 @@ int fx_display_portrait_icon(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 //0x8f Item:CreateInSlot
 int fx_create_item_in_slot(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
-	target->inventory.SetSlotItemRes(fx->Resource, core->QuerySlot(fx->Parameter2), fx->Parameter1, fx->Parameter3, fx->Parameter4);
+	target->inventory.SetSlotItemRes(fx->Resource, core->QuerySlot(fx->Parameter1), fx->Parameter2, fx->Parameter3, fx->Parameter4);
 	ScheduleItemRemoval(target, fx, fx_remove_item_ref, fx->Resource);
 	return FX_NOT_APPLIED;
 }
