@@ -1318,8 +1318,6 @@ void EffectQueue::RemoveAllEffects(ieDword opcode)
 {
 	for (auto& fx : effects) {
 		MATCH_OPCODE()
-		// Even remove delayed
-		// MATCH_LIVE_FX()
 
 		fx.TimingMode = FX_DURATION_JUST_EXPIRED;
 	}
@@ -1404,7 +1402,6 @@ void EffectQueue::RemoveAllEffectsWithProjectile(ieDword projectile)
 void EffectQueue::RemoveAllEffects(const ResRef& removed)
 {
 	for (auto& fx : effects) {
-		MATCH_LIVE_FX()
 		if (removed != fx.SourceRef) {
 			continue;
 		}
@@ -1497,7 +1494,6 @@ void EffectQueue::RemoveAllEffectsWithResource(ieDword opcode, const ResRef& res
 {
 	for (auto& fx : effects) {
 		MATCH_OPCODE()
-		MATCH_LIVE_FX()
 		if (fx.Resource != resource) {
 			continue;
 		}
@@ -1519,7 +1515,6 @@ void EffectQueue::RemoveAllDetrimentalEffects(ieDword opcode, ieDword current)
 {
 	for (auto& fx : effects) {
 		MATCH_OPCODE()
-		MATCH_LIVE_FX()
 
 		switch (fx.Parameter2) {
 			case 0:
@@ -1556,7 +1551,6 @@ void EffectQueue::RemoveAllEffectsWithParam(ieDword opcode, ieDword param, bool 
 {
 	for (auto& fx : effects) {
 		MATCH_OPCODE()
-		MATCH_LIVE_FX()
 		if (param1) {
 			if (fx.Parameter1 != param) continue;
 		} else {
@@ -1585,7 +1579,6 @@ void EffectQueue::RemoveAllEffectsWithParamAndResource(ieDword opcode, ieDword p
 {
 	for (auto& fx : effects) {
 		MATCH_OPCODE()
-		MATCH_LIVE_FX()
 		MATCH_PARAM2()
 
 		if (!resource.IsEmpty() && fx.Resource != resource) continue;

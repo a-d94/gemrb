@@ -3748,6 +3748,8 @@ static void ScheduleItemRemoval(Actor* receiver, const Effect* fx, EffectRef& re
 	// The creation effect's Duration was already converted to an absolute expiry.
 	removal->TimingMode = FX_DURATION_DELAY_PERMANENT;
 	removal->FirstApply = 0;
+	// Removing the casting spell does not cancel the lifetime of an item it already made.
+	removal->SourceRef.Reset();
 	removal->Resource = resource;
 	receiver->fxqueue.AddEffect(std::move(removal));
 }
