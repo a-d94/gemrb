@@ -333,6 +333,16 @@ void Map::MoveToNewArea(const ResRef& newArea, const ieVariable& entrance, unsig
 	std::string command = fmt::format("LeaveArea(\"{}\",[{}.{}],{})", newArea, X, Y, face);
 
 	if (EveryOne & (CT_GO_CLOSER | CT_SELECTED)) {
+		std::vector<Actor*> summons;
+		if (core->GetDictionary().Get("Move summons between areas", 0)) {
+			// Commands can move actors immediately, invalidating the live selection list.
+			for (Actor* selected : game->selected) {
+				if (!selected->Persistent() && selected->GetCurrentArea() == this && selected->GetStat(IE_EA) <= EA_CONTROLLABLE) {
+					summons.push_back(selected);
+				}
+			}
+		}
+
 		int i = game->GetPartySize(false);
 		while (i--) {
 			Actor* pc = game->GetPC(i, false);
@@ -348,6 +358,9 @@ void Map::MoveToNewArea(const ResRef& newArea, const ieVariable& entrance, unsig
 			if (EveryOne & CT_SELECTED && !npc->IsSelected()) continue;
 			if (EveryOne & CT_GO_CLOSER && npc->GetStat(IE_EA) >= EA_GOODCUTOFF) continue;
 			npc->MovementCommand(command);
+		}
+		for (Actor* summon : summons) {
+			if (summon->GetCurrentArea() == this) summon->MovementCommand(command);
 		}
 	} else {
 		actor->MovementCommand(std::move(command));
