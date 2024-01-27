@@ -248,9 +248,7 @@ public:
 	/** The amount of items is stored in PurchasedAmount */
 	int AddStoreItem(STOItem* item, StoreActionType action);
 
-	/** flags: see ieCREItemFlagBits */
-	/** count == ~0 means to destroy all */
-	/** returns the number of destroyed items */
+	/** Destroys and counts matching inventory slots (including complete stacks); count 0 is unlimited. */
 	unsigned int DestroyItem(const ResRef& resref, ieDword flags, ieDword count);
 	void SetSlotItem(CREItem* item, unsigned int slot);
 	int GetWeight() const { return Weight; }

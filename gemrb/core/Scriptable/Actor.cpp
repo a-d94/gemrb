@@ -5891,7 +5891,7 @@ bool Actor::CheckOnDeath()
 
 		// disintegration destroys normal items if difficulty level is high enough
 		if (disintegrated && CFGCache.gameDifficulty > Difficulty::Core) {
-			inventory.DestroyItem("", IE_INV_ITEM_DESTRUCTIBLE, (ieDword) ~0);
+			inventory.DestroyItem("", IE_INV_ITEM_DESTRUCTIBLE, 0);
 		}
 		// drop everything remaining, but ignore TNO, as he needs to keep his gear
 		if (game->protagonist != ProtagonistMode::No || GetScriptName() != game->GetPC(0, false)->GetScriptName()) {

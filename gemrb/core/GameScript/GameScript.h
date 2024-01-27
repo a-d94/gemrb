@@ -891,7 +891,6 @@ public: //Script Functions
 	static void DestroyItem(Scriptable* Sender, Holder<Action> parameters);
 	static void DestroyPartyGold(Scriptable* Sender, Holder<Action> parameters);
 	static void DestroyPartyItem(Scriptable* Sender, Holder<Action> parameters);
-	static void DestroyPartyItemNum(Scriptable* Sender, Holder<Action> parameters);
 	static void DestroySelf(Scriptable* Sender, Holder<Action> parameters);
 	static void DetectSecretDoor(Scriptable* Sender, Holder<Action> parameters);
 	static void Dialogue(Scriptable* Sender, Holder<Action> parameters);

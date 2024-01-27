@@ -3916,7 +3916,7 @@ void GameScript::DestroyAllEquipment(Scriptable* Sender, Holder<Action> /*parame
 {
 	Inventory* inv = GetInventory(Sender);
 	if (inv) {
-		inv->DestroyItem("", 0, (ieDword) ~0); //destroy any and all
+		inv->DestroyItem("", 0, 0);
 	}
 }
 
@@ -3939,7 +3939,7 @@ void GameScript::DestroyAllDestructableEquipment(Scriptable* Sender, Holder<Acti
 	if (flags & IE_ITEM_ADAMANTINE) flags = (flags | IE_INV_ITEM_ADAMANTINE) & ~IE_ITEM_ADAMANTINE;
 
 	if (inv) {
-		inv->DestroyItem("", flags, (ieDword) ~0);
+		inv->DestroyItem("", flags, 0);
 	}
 }
 
@@ -3971,22 +3971,6 @@ void GameScript::DestroyPartyItem(Scriptable* /*Sender*/, Holder<Action> paramet
 		Inventory* inv = &(game->GetPC(i, false)->inventory);
 		int res = inv->DestroyItem(parameters->resref0Parameter, 0, count);
 		if ((count == 1) && res) {
-			break;
-		}
-	}
-}
-
-/* this is a gemrb extension */
-void GameScript::DestroyPartyItemNum(Scriptable* /*Sender*/, Holder<Action> parameters)
-{
-	const Game* game = core->GetGame();
-	int i = game->GetPartySize(false);
-	ieDword count;
-	count = parameters->int0Parameter;
-	while (i--) {
-		Inventory* inv = &(game->GetPC(i, false)->inventory);
-		count -= inv->DestroyItem(parameters->resref0Parameter, 0, count);
-		if (!count) {
 			break;
 		}
 	}
@@ -7851,7 +7835,7 @@ void GameScript::DestroyGroundPiles(Scriptable* Sender, Holder<Action> /*paramet
 		Container* pile = tm->GetContainer(containerCount);
 		if (pile->containerType != IE_CONTAINER_PILE) continue;
 
-		pile->inventory.DestroyItem("", 0, (ieDword) ~0); //destroy any and all
+		pile->inventory.DestroyItem("", 0, 0);
 		pile->RemoveItem(0, 0); // force ground icon refresh
 		tm->CleanupContainer(pile);
 	}
