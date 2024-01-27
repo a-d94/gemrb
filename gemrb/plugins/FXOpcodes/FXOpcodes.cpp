@@ -5536,46 +5536,40 @@ int fx_dontjump_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 //0xba MoveToArea
 int fx_move_to_area(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
-	// print( "fx_move_to_area (%2d) %s", fx->Opcode, fx->Resource );
-
+	const Point& targetPos = (fx->Pos.IsZero() || fx->Pos.IsInvalid()) ? fx->Source : fx->Pos;
 	Game* game = core->GetGame();
-	//remove actor from current map, and set destination map
 	if (fx->FirstApply && fx->Parameter6 == 0) {
-		// make sure to run only once even if the effect was saved afterwards
-		fx->Parameter6 = 1;
+		// Active temporary allies should keep their local actor and quickslots intact.
+		if (!target->Persistent() && target->GetStat(IE_EA) <= EA_CONTROLLABLE &&
+		    core->GetDictionary().Get("Move summons between areas", 0)) {
+			MoveBetweenAreasCore(target, fx->Resource, targetPos, fx->Parameter2, true);
+			return FX_NOT_APPLIED;
+		}
 
-		//if current area is different from target area
+		// Run the first stage only once, including when reloading a saved pending move.
+		fx->Parameter6 = 1;
 		if (game->CurrentArea != fx->Resource) {
-			//make global
 			game->AddNPC(target);
-			//remove from current area
-			Map* map = target->GetCurrentArea();
-			if (map) {
+			if (Map* map = target->GetCurrentArea()) {
 				map->RemoveActor(target);
 			}
-			//set the destination area
 			target->AreaName = fx->Resource;
 			return FX_APPLIED;
 		}
 	}
 
 	if (game->CurrentArea == fx->Resource) {
-		//UnMakeGlobal only if it was not in the party
-		int slot = core->GetGame()->InStore(target);
+		// Undo temporary global registration once the destination is active.
+		const int slot = game->InStore(target);
 		if (slot >= 0) {
 			game->DelNPC(slot);
-			if (!target->InParty) {
-				target->SetPersistent(-1);
-			}
+			if (!target->InParty) target->SetPersistent(-1);
 		}
-		//move to area
-		Point& targetPos = fx->Pos;
-		if (targetPos.IsZero() || targetPos.IsInvalid()) targetPos = fx->Source;
+		// Complete the deferred move.
 		MoveBetweenAreasCore(target, fx->Resource, targetPos, fx->Parameter2, true);
-		//remove the effect now
 		return FX_NOT_APPLIED;
 	}
-	//stick around, waiting for the time
+
 	return FX_APPLIED;
 }
 
