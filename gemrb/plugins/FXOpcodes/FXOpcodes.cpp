@@ -3779,9 +3779,11 @@ int fx_create_magic_item(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	// fixes infinite loop with wm_sqrl spell from "wild mage additions" mod
 	const Item* itm = gamedata->GetItem(fx->Resource, true);
 	if (!itm) return FX_NOT_APPLIED;
+	// Overwriting the magic slot must not leave an old timer for this weapon.
+	target->fxqueue.RemoveAllEffectsWithResource(fx_remove_item_ref, fx->Resource);
+	ScheduleItemRemoval(target, fx, fx_remove_item_ref, fx->Resource);
 	target->inventory.SetEquippedSlot(slot - Inventory::GetWeaponSlot(), 0, itm->EquippingFeatureCount == 0);
 	gamedata->FreeItem(itm, fx->Resource);
-	ScheduleItemRemoval(target, fx, fx_remove_item_ref, fx->Resource);
 	return FX_NOT_APPLIED;
 }
 
