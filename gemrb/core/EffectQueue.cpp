@@ -78,6 +78,13 @@ void Globals::Init(bool clear)
 		error("EffectQueue", "A critical scripting file is damaged!");
 	}
 
+	int extendedIndex = -1;
+	PluginHolder<SymbolMgr> extendedTable;
+	if (core->config.GameType == "bg2" && core->GetDictionary().Get("EE spell opcodes in classic BG2", 0)) {
+		extendedIndex = core->LoadSymbol("eeeffect");
+		if (extendedIndex >= 0) extendedTable = core->GetSymbol(extendedIndex);
+	}
+
 	if (clear) {
 		Opcodes.fill({});
 	}
@@ -85,8 +92,10 @@ void Globals::Init(bool clear)
 	AutoTable efftextTable = gamedata->LoadTable("efftext");
 	int maxOpcode = core->GetDictionary().Get("MaxFXOpcode", 999999);
 	for (int i = 0; i < MAX_EFFECTS; i++) {
-		const auto& effectname = effectsTable->GetValue(i);
-		if (effectname.empty()) continue; // past the table size or undefined effect
+		const auto& baseName = effectsTable->GetValue(i);
+		const bool useExtended = baseName.empty() && extendedTable;
+		const auto& effectname = useExtended ? extendedTable->GetValue(i) : baseName;
+		if (effectname.empty() || (useExtended && effectsTable->GetValue(effectname) >= 0)) continue;
 
 		EffectDesc* poi = FindEffect(effectname);
 		assert(poi != nullptr);
@@ -121,6 +130,7 @@ void Globals::Init(bool clear)
 		}
 	}
 	core->DelSymbol(eT);
+	if (extendedIndex >= 0) core->DelSymbol(extendedIndex);
 }
 
 // nonstatic, this actually depends on Globals() indirectly
