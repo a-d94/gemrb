@@ -31,6 +31,7 @@
 #include "Scriptable/Highlightable.h"
 #include "Scriptable/InfoPoint.h"
 
+#include <bitset>
 #include <cstdio>
 
 namespace GemRB {
@@ -2094,50 +2095,41 @@ void SetupWishCore(Scriptable* Sender, TableMgr::index_t column, int picks)
 		return;
 	}
 
-	std::vector<int> selects(picks, -1);
-	int count = tm->GetRowCount();
 	// handle the unused SetupWishObject, which passes WIS instead of a column
 	// just cutting the 1-25 range into four pieces (roughly how the djinn dialog works)
 	TableMgr::index_t cols = tm->GetColumnCount();
 	if (column > cols) {
 		column = (column - 1) / 6;
-		if (column == 4) column = RAND(0, 3);
+		if (column == 4) column = RAND(1, 4);
 	}
 
+	// Wish script globals encode spell choices from 00 through 99.
+	std::array<int, 100> choices;
 	ieVariable varname;
-	for (int i = 0; i < 99; i++) {
+	for (int i = 0; i < int(choices.size()); ++i) {
 		varname.Format("wishpower{:02d}", i);
 		if (CheckVariable(Sender, varname, "GLOBAL")) {
 			SetVariable(Sender, varname, 0, "GLOBAL");
 		}
 	}
 
-	if (count < picks) {
-		for (int i = 0; i < count; i++) {
-			selects[i] = i;
-		}
-	} else {
-		for (int i = 0; i < picks; i++) {
-			selects[i] = RAND(0, count - 1);
+	if (!column || column > cols || picks <= 0) return;
 
-			int j = 0;
-			while (j < i) {
-				if (selects[i] == selects[j]) {
-					selects[i]++;
-					j = 0; // retry from the start
-					continue;
-				}
-				j++;
-			}
-		}
+	std::bitset<100> seen;
+	int available = 0;
+	for (TableMgr::index_t row = 0; row < tm->GetRowCount(); ++row) {
+		const auto& cell = tm->QueryField(row, column - 1);
+		int power;
+		if (!valid_signednumber(cell.c_str(), power) || power < 0 || power >= int(choices.size()) || seen.test(power)) continue;
+		seen.set(power);
+		choices[available++] = power;
 	}
 
-	for (int i = 0; i < picks; i++) {
-		if (selects[i] < 0) continue;
-		std::string cell = tm->QueryField(selects[i], column - 1);
-		if (cell == "*") continue;
-		int spnum = atoi(cell.c_str());
-		varname.Format("wishpower{:02d}", spnum);
+	// Sample without replacement, from valid distinct choices only.
+	for (int i = 0, count = std::min(picks, available); i < count; ++i) {
+		const int choice = RAND(i, available - 1);
+		std::swap(choices[i], choices[choice]);
+		varname.Format("wishpower{:02d}", choices[i]);
 		SetVariable(Sender, varname, 1, "GLOBAL");
 	}
 }
