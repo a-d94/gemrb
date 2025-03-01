@@ -7331,7 +7331,8 @@ int Actor::GetDefense(int headerDamageType, ieDword wflags, const Actor* attacke
 	if (!IsDualWielding()) {
 		const ITMExtHeader* header = GetWeapon(false);
 		//make sure we're wielding a single melee weapon
-		if (header && (header->AttackType == ITEM_AT_MELEE)) {
+		if (header && header->AttackType == ITEM_AT_MELEE && !inventory.TwoHandedEquipped()) {
+			// Neither single-weapon nor sword-and-shield style applies to a two-handed weapon.
 			int slot;
 			ieDword stars;
 			if (inventory.GetUsedWeapon(true, slot) == nullptr) {

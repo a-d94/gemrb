@@ -352,11 +352,11 @@ public:
 	void EnforceUsability();
 	void CheckExpiry(ieDword hour); // check if any item is past its expiration date
 	void ResolveItemExpiry(ieDword hour) const; // convert delays that were still relative when the item was read
+	bool TwoHandedEquipped() const;
 
 private:
 	void CalculateWeight(void);
 	int FindRangedProjectile(unsigned int type) const;
-	bool TwoHandedEquipped() const;
 	// called by KillSlot
 	void RemoveSlotEffects(size_t slot);
 	void KillSlot(size_t index);
