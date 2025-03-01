@@ -3131,7 +3131,15 @@ void Actor::RefreshPCStats()
 
 	if (header && !third) {
 		// haste and monk bonuses are added on top, later
-		int defaultattacks = 2 + 2 * IsDualWielding();
+		const bool dualWielding = IsDualWielding();
+		int defaultattacks = 2 + 2 * dualWielding;
+		// Classic Icewind Dale simulates dual wielding for rangers with a free off hand.
+		const auto& gameType = core->config.GameType;
+		if (!dualWielding && (gameType == "iwd" || gameType == "how") && GetRangerLevel() &&
+		    header->AttackType == ITEM_AT_MELEE && !(weaponInfo[0].wflags & WEAPON_RANGED) &&
+		    !inventory.TwoHandedEquipped() && inventory.IsSlotEmpty(inventory.GetShieldSlot())) {
+			defaultattacks += 2;
+		}
 		bool eligibleForFullBonus = false;
 		int bonus = GetStyleExtraAPR(eligibleForFullBonus);
 		if (bonus) {
