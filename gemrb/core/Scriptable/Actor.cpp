@@ -9889,7 +9889,7 @@ int Actor::GetBackstabDamage(const Actor* target, const WeaponInfo& wi, int mult
 		return backstabDamage;
 	}
 
-	if ((!core->HasFeature(GFFlags::PROPER_BACKSTAB) || !IsBehind(target)) && !(always & 0x5)) {
+	if ((core->HasFeature(GFFlags::PROPER_BACKSTAB) && !IsBehind(target)) && !(always & 0x5)) {
 		return backstabDamage;
 	}
 
