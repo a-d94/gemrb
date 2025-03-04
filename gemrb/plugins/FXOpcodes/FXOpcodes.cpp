@@ -804,6 +804,7 @@ static EffectRef fx_diseased_state_ref = { "State:Diseased", -1 }; //0x4e
 static EffectRef fx_deaf_state_ref = { "State:Deafness", -1 }; //0x50
 static EffectRef fx_fatigue_ref = { "FatigueModifier", -1 }; //0x5d
 static EffectRef fx_intoxication_ref = { "IntoxicationModifier", -1 }; //0x5e
+static EffectRef fx_strength_bonus_modifier_ref = { "StrengthBonusModifier", -1 }; //0x61
 static EffectRef fx_hold_creature_no_icon_ref = { "State:HoldNoIcon", -1 }; //0x6d
 static EffectRef fx_remove_item_ref = { "Item:Remove", -1 }; //0x70
 static EffectRef fx_remove_inventory_item_ref = { "Item:RemoveInventory", -1 }; //0x7b
@@ -1531,6 +1532,40 @@ int fx_cure_frozen_state(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
 	return FX_NOT_APPLIED;
 }
 
+static bool UseIcewindDaleAbilitySpellRules()
+{
+	const auto& gameType = core->config.GameType;
+	return gameType == "iwd" || gameType == "how";
+}
+
+static int ApplyIcewindDaleAbilitySpell(Actor* target, Effect* fx, int stat)
+{
+	const bool strength = stat == IE_STR;
+	if (fx->FirstApply || !fx->Parameter1) {
+		fx->Parameter1 = core->Roll(1, gamedata->GetSpellAbilityDie(target, strength ? 1 : 0), 0);
+	}
+	const bool permanent = fx->TimingMode == FX_DURATION_INSTANT_PERMANENT;
+	const int current = permanent ? target->GetBase(stat) : target->GetStat(stat);
+	const int cap = strength ? 18 : 20;
+	const int roll = fx->Parameter1;
+	const int bonus = std::min(roll, std::max(0, cap - current));
+	if (bonus) {
+		if (permanent) target->SetBase(stat, current + bonus);
+		else target->SetStat(stat, current + bonus, 0);
+	}
+
+	if (strength && current <= cap && roll > bonus) {
+		const int limit = Clamp(gamedata->GetSpellAbilityDie(target, 2), 0, 100);
+		const int currentExtra = permanent ? target->GetBase(IE_STREXTRA) : target->GetStat(IE_STREXTRA);
+		const int extra = std::min((roll - bonus) * 10, std::max(0, limit - currentExtra));
+		if (extra) {
+			if (permanent) target->SetBase(IE_STREXTRA, currentExtra + extra);
+			else target->SetStat(IE_STREXTRA, currentExtra + extra, 0);
+		}
+	}
+	return FX_PERMANENT;
+}
+
 // 0x0F DexterityModifier
 int fx_dexterity_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
@@ -1538,8 +1573,9 @@ int fx_dexterity_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 
 	////how cat's grace: value is based on class
 	if (fx->Parameter2 == 3) {
+		if (UseIcewindDaleAbilitySpellRules()) return ApplyIcewindDaleAbilitySpell(target, fx, IE_DEX);
 		fx->Parameter1 = core->Roll(1, gamedata->GetSpellAbilityDie(target, 0), 0);
-		fx->Parameter2 = 0;
+		fx->Parameter2 = MOD_ADDITIVE;
 	}
 
 	HandleMainStatBonus(target, IE_DEX, fx);
@@ -2373,21 +2409,12 @@ int fx_strength_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
 	// print("fx_strength_modifier(%2d): Mod: %d, Type: %d", fx->Opcode, fx->Parameter1, fx->Parameter2);
 
-	////how strength: value is based on class
-	////pst power of one also depends on this!
+	// Strength in HoW and class-based Strength modifiers in other games.
 	if (fx->Parameter2 == 3) {
+		if (UseIcewindDaleAbilitySpellRules()) return ApplyIcewindDaleAbilitySpell(target, fx, IE_STR);
 		fx->Parameter1 = core->Roll(1, gamedata->GetSpellAbilityDie(target, 1), 0);
 		fx->Parameter2 = MOD_ADDITIVE;
 	}
-	if (fx->Parameter2 == 3 && core->HasFeature(GFFlags::IWD_MAP_DIMENSIONS)) {
-		// how had a max of 18/00, so clamp
-		if (fx->TimingMode == FX_DURATION_INSTANT_PERMANENT) {
-			if (target->GetBase(IE_STR) + fx->Parameter1 > 18) fx->Parameter1 = 18 - target->GetBase(IE_STR);
-		} else {
-			if (target->GetStat(IE_STR) + fx->Parameter1 > 18) fx->Parameter1 = 18 - target->GetStat(IE_STR);
-		}
-	}
-
 	HandleMainStatBonus(target, IE_STR, fx);
 
 	if (fx->TimingMode == FX_DURATION_INSTANT_PERMANENT) {
@@ -2396,11 +2423,6 @@ int fx_strength_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		STAT_MOD(IE_STR);
 	}
 
-	// handle IE_STREXTRA (how, tobex, likely pst)
-	if (fx->Parameter2 == 3 && target->GetStat(IE_STR) == 18) {
-		int maxStrExtra = Clamp(gamedata->GetSpellAbilityDie(target, 2), 0, 100);
-		target->SetStat(IE_STREXTRA, maxStrExtra, 0);
-	}
 	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
 		return FX_INSERT;
 	} else {
