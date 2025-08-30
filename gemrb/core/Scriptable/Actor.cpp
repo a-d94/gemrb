@@ -7041,7 +7041,9 @@ int Actor::GetProficiencyBonus(int& style, bool leftOrRight, int& damageBonus, i
 		stars = GetStars(IE_PROFICIENCY2HANDED);
 		style = 1000 * stars + IE_PROFICIENCY2HANDED;
 		styleIdx = WS::TwoHanded;
-	} else if (wi.wflags & WEAPON_MELEE) {
+	} else if ((wi.wflags & WEAPON_MELEE) ||
+		   ((wi.wflags & WEAPON_RANGED) && !(wi.itemflags & IE_INV_ITEM_TWOHANDED) &&
+		    core->GetDictionary().Get("Weapon styles for one-handed ranged attacks", 0))) {
 		int slot;
 		const CREItem* weapon = inventory.GetUsedWeapon(true, slot);
 		if (weapon == nullptr) {
@@ -7055,8 +7057,6 @@ int Actor::GetProficiencyBonus(int& style, bool leftOrRight, int& damageBonus, i
 			style = 1000 * stars + IE_PROFICIENCYSWORDANDSHIELD;
 			styleIdx = WS::SwordAndShield;
 		}
-	} else {
-		// ranged - no bonus
 	}
 
 	if (styleIdx != WS::None) {
