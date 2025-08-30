@@ -10008,10 +10008,8 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		AttackEffect->SourceRef = itemRef;
 		AttackEffect->CasterID = GetGlobalID();
 		AttackEffect->VariableName = scriptName;
-		if (pstflags) {
+		if (pstflags && (flags & UI_CRITICAL)) {
 			AttackEffect->IsVariable = GetCriticalType();
-		} else {
-			AttackEffect->IsVariable = flags & UI_CRITICAL;
 		}
 		pro->GetEffects().AddEffect(std::move(AttackEffect), true);
 		if (ranged) {
