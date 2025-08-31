@@ -1462,11 +1462,13 @@ void GameControl::UpdateCursor()
 		}
 	} else if (targetMode == TargetMode::Cast) {
 		nextCursor = IE_CURSOR_CAST;
-		// point is always valid if accessible
-		// knock ignores that
-		bool blocked = bool(area->GetBlocked(gameMousePos) & (PathMapFlags::PASSABLE | PathMapFlags::TRAVEL | PathMapFlags::ACTOR));
-		bool ignoreSM = gamedata->GetSpecialSpell(spellName) & SpecialSpell::AreaTarget;
-		if (!ignoreSM && (!blocked || (!(targetTypes & GA_POINT) && !lastActor))) {
+		if (gamedata->GetSpecialSpell(spellName) & SpecialSpell::AreaTarget) {
+			// Knock targets a door or container, even on blocked tiles.
+			if (!overMe || (overMe->Type != ST_DOOR && overMe->Type != ST_CONTAINER)) {
+				nextCursor |= IE_CURSOR_GRAY;
+			}
+		} else if (!(area->GetBlocked(gameMousePos) & (PathMapFlags::PASSABLE | PathMapFlags::TRAVEL | PathMapFlags::ACTOR)) ||
+			   (!(targetTypes & GA_POINT) && !lastActor)) {
 			nextCursor |= IE_CURSOR_GRAY;
 		}
 	} else if (targetMode == TargetMode::Defend) {
@@ -2043,6 +2045,7 @@ void GameControl::HandleDoor(Door* door, Actor* actor)
 		//we'll get the door back from the coordinates
 		unsigned int dist;
 		const Point* p = door->GetClosestApproach(actor, dist);
+		targetTypes |= GA_POINT;
 		TryToCast(actor, *p);
 		return;
 	}
@@ -2314,7 +2317,8 @@ bool GameControl::OnMouseUp(const MouseEvent& me, unsigned short Mod)
 		}
 
 		bool alreadyActed = false;
-		if (overMe && (overMe->Type == ST_DOOR || overMe->Type == ST_CONTAINER || (overMe->Type == ST_TRAVEL && targetMode == TargetMode::None))) {
+		if (targetMode != TargetMode::Cast && overMe &&
+		    (overMe->Type == ST_DOOR || overMe->Type == ST_CONTAINER || (overMe->Type == ST_TRAVEL && targetMode == TargetMode::None))) {
 			// move to the object before trying to interact with it
 			// except for pst worldmapping purposes, where we need Actor::UsedExit to be called sooner
 			Actor* mainActor = GetMainSelectedActor();
@@ -2355,6 +2359,18 @@ bool GameControl::OnMouseUp(const MouseEvent& me, unsigned short Mod)
 
 void GameControl::PerformSelectedAction(const Point& p)
 {
+	if (targetMode == TargetMode::Cast && (gamedata->GetSpecialSpell(spellName) & SpecialSpell::AreaTarget)) {
+		Actor* caster = GetMainSelectedActor();
+		if (caster && overMe) {
+			if (overMe->Type == ST_DOOR) {
+				HandleDoor(Scriptable::As<Door>(overMe), caster);
+			} else if (overMe->Type == ST_CONTAINER) {
+				HandleContainer(Scriptable::As<Container>(overMe), caster);
+			}
+		}
+		return;
+	}
+
 	const Game* game = core->GetGame();
 	const Map* area = game->GetCurrentArea();
 	Actor* targetActor = area->GetActor(p, targetTypes & ~GA_NO_HIDDEN);
@@ -2369,7 +2385,7 @@ void GameControl::PerformSelectedAction(const Point& p)
 	}
 
 	//add a check if you don't want some random monster handle doors and such
-	if (targetMode == TargetMode::Cast && !(gamedata->GetSpecialSpell(spellName) & SpecialSpell::AreaTarget)) {
+	if (targetMode == TargetMode::Cast) {
 		//the player is using an item or spell on the ground
 		targetTypes |= GA_POINT;
 		TryToCast(selectedActor, p);
