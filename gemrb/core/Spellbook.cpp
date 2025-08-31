@@ -377,19 +377,20 @@ unsigned int Spellbook::GetKnownSpellsCount(int type, unsigned int level) const
 	return (unsigned int) spells[type][level]->knownSpells.size();
 }
 
-//called when a spell was removed from spellbook
-//this one purges all instances of known spells of the same name from memory
-void Spellbook::RemoveMemorization(Holder<CRESpellMemorization> sm, const ResRef& resRef)
+void Spellbook::RemoveMemorization(const Holder<CRESpellMemorization>& sm, const ResRef& resRef)
 {
-	const auto previousSize = sm->memorizedSpells.size();
-	for (auto ms = sm->memorizedSpells.begin(); ms != sm->memorizedSpells.end();) {
-		if (resRef != (*ms)->SpellResRef) {
-			++ms;
-			continue;
-		}
-		ms = sm->memorizedSpells.erase(ms);
+	const auto& pages = spells[sm->Type];
+	const auto end = !IWD2Style && sm->Type == IE_SPELL_TYPE_WIZARD ? pages.size() : sm->Level + 1;
+	bool changed = false;
+	for (size_t level = sm->Level; level < end; ++level) {
+		auto& mem = pages[level]->memorizedSpells;
+		const auto previousSize = mem.size();
+		mem.erase(std::remove_if(mem.begin(), mem.end(), [&resRef](const auto& spell) {
+			return spell->SpellResRef == resRef;
+		}), mem.end());
+		changed |= mem.size() != previousSize;
 	}
-	if (sm->memorizedSpells.size() != previousSize) MemorizationChanged();
+	if (changed) MemorizationChanged();
 }
 
 bool Spellbook::RemoveBonusMemorizations(unsigned int type, unsigned int level, ieDword bonus)
@@ -447,14 +448,15 @@ void Spellbook::RemoveSpell(int spellid)
 void Spellbook::RemoveSpell(int spellid, int type)
 {
 	for (const auto& spellMemo : spells[type]) {
-		for (auto ks = spellMemo->knownSpells.begin(); ks != spellMemo->knownSpells.end(); ++ks) {
-			if (atoi((*ks)->SpellResRef.c_str() + 4) == spellid) {
-				ResRef resRef = (*ks)->SpellResRef;
-				ks = spellMemo->knownSpells.erase(ks);
-				RemoveMemorization(spellMemo, resRef);
-				--ks;
-				ClearSpellInfo();
+		for (auto ks = spellMemo->knownSpells.begin(); ks != spellMemo->knownSpells.end();) {
+			if (atoi((*ks)->SpellResRef.c_str() + 4) != spellid) {
+				++ks;
+				continue;
 			}
+			const ResRef resRef = (*ks)->SpellResRef;
+			ks = spellMemo->knownSpells.erase(ks);
+			RemoveMemorization(spellMemo, resRef);
+			ClearSpellInfo();
 		}
 	}
 }
@@ -777,10 +779,16 @@ int Spellbook::GetMemorizableSpellsCount(int type, unsigned int level, bool bonu
 	return sm->SlotCount;
 }
 
-bool Spellbook::MemorizeSpell(Holder<CREKnownSpell> spell, bool usable)
+bool Spellbook::MemorizeSpell(Holder<CREKnownSpell> spell, bool usable, int slotLevel)
 {
-	ieWord spellType = spell->Type;
-	CRESpellMemorization* sm = spells[spellType][spell->Level].get();
+	const ieWord spellType = spell->Type;
+	if (slotLevel == -1) slotLevel = spell->Level;
+	if (slotLevel < spell->Level || static_cast<unsigned int>(slotLevel) >= GetSpellLevelCount(spellType)) return false;
+	if (slotLevel != spell->Level &&
+	    (IWD2Style || spellType != IE_SPELL_TYPE_WIZARD || (sorcerer & (1 << spellType)) ||
+	     !core->GetDictionary().Get("Memorize wizard spells in higher slots", 0))) return false;
+
+	CRESpellMemorization* sm = spells[spellType][slotLevel].get();
 	if (sm->SlotCountWithBonus <= sm->memorizedSpells.size() && !(innate & (1 << spellType))) {
 		//it is possible to have sorcerer type spellbooks for any spellbook type
 		if (!(sorcerer & (1 << spellType)))

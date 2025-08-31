@@ -149,8 +149,8 @@ private:
 	void GenerateSpellInfo();
 	/** looks up the spellinfo list for an element */
 	Holder<SpellExtHeader> FindSpellInfo(unsigned int level, unsigned int type, const ResRef& name) const;
-	/** removes all instances of a spell from a given page */
-	void RemoveMemorization(Holder<CRESpellMemorization> sm, const ResRef& resRef);
+	/** Removes memorized copies of a forgotten spell, including copies prepared in higher wizard slots. */
+	void RemoveMemorization(const Holder<CRESpellMemorization>& sm, const ResRef& resRef);
 	/** adds a spell to the book, internal */
 	bool AddKnownSpell(Holder<CREKnownSpell> spl, int memo);
 	/** Adds a new CRESpellMemorization, to the *end* only */
@@ -216,8 +216,8 @@ public:
 	int GetMemorizableSpellsCount(int type, unsigned int level, bool bonus) const;
 	void SetMemorizableSpellsCount(int Value, int type, unsigned int level, bool bonus);
 
-	/** Adds spell from known to memorized */
-	bool MemorizeSpell(Holder<CREKnownSpell> spl, bool usable);
+	/** Adds a known spell to memory; slotLevel -1 uses the spell's own level. */
+	bool MemorizeSpell(Holder<CREKnownSpell> spl, bool usable, int slotLevel = -1);
 
 	/** Removes memorized spell */
 	bool UnmemorizeSpell(const CREMemorizedSpell* spl);

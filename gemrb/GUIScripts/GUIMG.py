@@ -20,6 +20,7 @@ from ie_spells import LS_MEMO
 
 MageWindow = None
 MageSpellLevel = 0
+MageSlotLevel = 0
 
 # bg2 stuff for handling triggers and contingencies
 Sorcerer = None
@@ -86,6 +87,8 @@ def InitMageWindow (window):
 		for i in range (9):
 			Button = MageWindow.GetControl (spellLevelOffset + i)
 			Button.OnPress (RefreshMageLevel)
+			if not Sorcerer and GameCheck.IsBG2OrEE () and GemRB.GetVar ("Memorize wizard spells in higher slots"):
+				Button.OnRightPress (BrowseLowerMageSpells)
 			Button.SetFlags (IE_GUI_BUTTON_RADIOBUTTON, OP_OR)
 			Button.SetVarAssoc ("MageSpellLevel", i)
 
@@ -143,32 +146,33 @@ def InitMageWindow (window):
 def UpdateMageWindow (MageWindow):
 	pc = GemRB.GameGetSelectedPCSingle ()
 	spelltype = IE_SPELL_TYPE_WIZARD
-	level = MageSpellLevel
-	max_mem_cnt = GemRB.GetMemorizableSpellsCount (pc, spelltype, level, 1)
+	knownLevel = MageSpellLevel
+	slotLevel = MageSpellLevel if Sorcerer else MageSlotLevel
+	max_mem_cnt = GemRB.GetMemorizableSpellsCount (pc, spelltype, slotLevel, 1)
 
 	GUICommon.AdjustWindowVisibility (MageWindow, pc, GUICommon.CantUseSpellbookWindow (pc))
 
 	Label = MageWindow.GetControl (0x10000032)
 	if GameCheck.IsBG2OrEE ():
-		GemRB.SetToken ("SPELLLEVEL", str(level + 1))
+		GemRB.SetToken ("SPELLLEVEL", str(slotLevel + 1))
 		Label.SetText (10345)
 	else:
-		GemRB.SetToken ('LEVEL', str(level + 1))
+		GemRB.SetToken ('LEVEL', str(slotLevel + 1))
 		Label.SetText (12137)
 
 	Name = GemRB.GetPlayerName (pc, 0)
 	Label = MageWindow.GetControl (0x10000035)
 	Label.SetText (Name)
 
-	known_cnt = GemRB.GetKnownSpellsCount (pc, spelltype, level)
-	mem_cnt = GemRB.GetMemorizedSpellsCount (pc, spelltype, level, False)
-	true_mem_cnt = GemRB.GetMemorizedSpellsCount (pc, spelltype, level, True)
+	known_cnt = GemRB.GetKnownSpellsCount (pc, spelltype, knownLevel)
+	mem_cnt = GemRB.GetMemorizedSpellsCount (pc, spelltype, slotLevel, False)
+	true_mem_cnt = GemRB.GetMemorizedSpellsCount (pc, spelltype, slotLevel, True)
 	if not Sorcerer:
 		for i in range (12):
 			Button = MageWindow.GetControl (3 + i)
 
 			if i < mem_cnt:
-				ms = GemRB.GetMemorizedSpell (pc, spelltype, level, i)
+				ms = GemRB.GetMemorizedSpell (pc, spelltype, slotLevel, i)
 				Button.SetSpellIcon (ms['SpellResRef'], 0)
 				if not GameCheck.IsBG2EE ():
 					Button.SetFlags (IE_GUI_BUTTON_PICTURE, OP_SET)
@@ -200,7 +204,7 @@ def UpdateMageWindow (MageWindow):
 	# bg2 sorted the spells
 	knownSpells = []
 	for i in range (known_cnt):
-		ks = GemRB.GetKnownSpell (pc, spelltype, level, i)
+		ks = GemRB.GetKnownSpell (pc, spelltype, knownLevel, i)
 		knownSpells.append ((ks, i))
 	if GameCheck.IsBG2OrEE () or GameCheck.IsBGEE ():
 		knownSpells.sort (key = lambda tpl: GemRB.GetString (GemRB.GetSpell (tpl[0]["SpellResRef"])["SpellName"]))
@@ -215,7 +219,7 @@ def UpdateMageWindow (MageWindow):
 		Button.SetSpellIcon (ks['SpellResRef'], 0)
 		Button.OnPress (OnMageMemorizeSpell)
 		spell = GemRB.GetSpell (ks['SpellResRef'])
-		spell['CurrentIndex'] = i # save it for later
+		spell['CurrentIndex'] = knownSpells[i][1]
 		Button.OnRightPress (BindControlCallbackParams(OpenMageSpellInfoWindow, spell, Button.VarName))
 		Button.SetTooltip (spell['SpellName'])
 
@@ -253,27 +257,32 @@ ToggleSorcererWindow = GUICommonWindows.CreateTopWinLoader(8, "GUIMG", GUICommon
 OpenSorcererWindow = GUICommonWindows.CreateTopWinLoader(8, "GUIMG", GUICommonWindows.OpenWindowOnce, InitMageWindow, MageSelectionChanged, True)
 
 def MagePrevLevelPress ():
-	global MageSpellLevel
-
-	if MageSpellLevel > 0:
-		MageSpellLevel = MageSpellLevel - 1
-		GemRB.SetVar ("MageSpellLevel", MageSpellLevel)
+	if MageSlotLevel > 0:
+		GemRB.SetVar ("MageSpellLevel", MageSlotLevel - 1)
 		RefreshMageLevel ()
 	return
 
 def MageNextLevelPress ():
-	global MageSpellLevel
-
-	if MageSpellLevel < 8:
-		MageSpellLevel = MageSpellLevel + 1
-		GemRB.SetVar ("MageSpellLevel", MageSpellLevel)
+	if MageSlotLevel < 8:
+		GemRB.SetVar ("MageSpellLevel", MageSlotLevel + 1)
 		RefreshMageLevel ()
 	return
 
 def RefreshMageLevel ():
-	global MageSpellLevel
+	global MageSpellLevel, MageSlotLevel
 
-	MageSpellLevel = GemRB.GetVar ("MageSpellLevel")
+	MageSpellLevel = MageSlotLevel = GemRB.GetVar ("MageSpellLevel")
+	UpdateMageLevels ()
+
+def BrowseLowerMageSpells (btn):
+	global MageSpellLevel
+	if Sorcerer or btn.Value >= MageSlotLevel:
+		return
+	MageSpellLevel = btn.Value
+	GemRB.SetVar ("MageSpellLevel", MageSpellLevel)
+	UpdateMageLevels ()
+
+def UpdateMageLevels ():
 	if spellLevelOffset:
 		Button = MageWindow.GetControl (spellLevelOffset + MageSpellLevel)
 		Button.SetState (IE_GUI_BUTTON_SELECTED)
@@ -313,19 +322,21 @@ def OpenMageSpellInfoWindow (spell, kind):
 
 def OnMageMemorizeSpell (btn):
 	pc = GemRB.GameGetSelectedPCSingle ()
-	level = MageSpellLevel
+	knownLevel, slotLevel = MageSpellLevel, MageSlotLevel
 	spelltype = IE_SPELL_TYPE_WIZARD
 	Window = btn.Window
 
 	def Complete():
-		mem_cnt = GemRB.GetMemorizedSpellsCount (pc, spelltype, level, False)
+		if pc != GemRB.GameGetSelectedPCSingle () or slotLevel != MageSlotLevel:
+			return
+		mem_cnt = GemRB.GetMemorizedSpellsCount (pc, spelltype, slotLevel, False)
 		AnimBtn = Window.GetControl(mem_cnt + 2)
 		AnimBtn.SetAnimation(FlashResRef, 0, A_ANI_PLAYONCE | A_ANI_BLEND)
 		AnimBtn.OnAnimEnd(lambda: UpdateMageWindow(Window))
 		UpdateMageWindow(Window)
 
 	index = btn.Value
-	if GemRB.MemorizeSpell (pc, spelltype, level, index):
+	if GemRB.MemorizeSpell (pc, spelltype, knownLevel, index, 0, slotLevel):
 		GemRB.PlaySound ("GAM_24")
 		btn.SetAnimation (FlashResRef, 0, A_ANI_PLAYONCE | A_ANI_BLEND)
 		btn.OnAnimEnd(Complete)
@@ -396,7 +407,7 @@ def OpenMageSpellUnmemorizeWindow (btn):
 
 def OnMageUnmemorizeSpell (btn):
 	pc = GemRB.GameGetSelectedPCSingle ()
-	level = MageSpellLevel
+	level = MageSlotLevel
 	spelltype = IE_SPELL_TYPE_WIZARD
 	index = btn.Value
 

@@ -8679,7 +8679,7 @@ static PyObject* GemRB_RemoveItem(PyObject* /*self*/, PyObject* args)
 PyDoc_STRVAR(GemRB_MemorizeSpell__doc,
 	     "===== MemorizeSpell =====\n\
 \n\
-**Prototype:** GemRB.MemorizeSpell (PartyID, SpellType, Level, Index[, Enabled])\n\
+**Prototype:** GemRB.MemorizeSpell (PartyID, SpellType, Level, Index[, Enabled[, SlotLevel]])\n\
 \n\
 **Description:** Memorizes specified known spell. If Enabled is set, the \n\
 spell will be ready for use.\n\
@@ -8690,6 +8690,7 @@ spell will be ready for use.\n\
   * Level     - the known spell's level\n\
   * Index     - the known spell's index\n\
   * Enabled   - defaults to 0, which means the spell is depleted\n\
+  * SlotLevel - optional higher wizard slot level (zero-based); defaults to the spell's level\n\
 \n\
 **Return value:** boolean, 1 on success.\n\
 \n\
@@ -8697,8 +8698,8 @@ spell will be ready for use.\n\
 
 static PyObject* GemRB_MemorizeSpell(PyObject* /*self*/, PyObject* args)
 {
-	int globalID, SpellType, Level, Index, enabled = 0;
-	PARSE_ARGS(args, "iiii|i", &globalID, &SpellType, &Level, &Index, &enabled);
+	int globalID, SpellType, Level, Index, enabled = 0, slotLevel = -1;
+	PARSE_ARGS(args, "iiii|ii", &globalID, &SpellType, &Level, &Index, &enabled, &slotLevel);
 	GET_GAME();
 	GET_ACTOR_GLOBAL();
 
@@ -8714,7 +8715,7 @@ static PyObject* GemRB_MemorizeSpell(PyObject* /*self*/, PyObject* args)
 		if (SpellType == IE_SPELL_TYPE_INNATE) enabled = 1;
 	}
 
-	return PyLong_FromLong(actor->spellbook.MemorizeSpell(std::move(ks), enabled));
+	return PyLong_FromLong(actor->spellbook.MemorizeSpell(std::move(ks), enabled, slotLevel));
 }
 
 
