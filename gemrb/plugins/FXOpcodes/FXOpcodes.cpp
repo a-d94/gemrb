@@ -4402,15 +4402,15 @@ int fx_set_petrified_state(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
 		return FX_ABORT;
 	}
 
+	Game* game = core->GetGame();
 	BASE_STATE_SET(STATE_PETRIFIED);
-	if (target->InParty) {
+	if (target->InParty && game->GetPartySize(false) > 1) {
 		GameScript::SetLeavePartyDialogFile(target, nullptr);
-		core->GetGame()->LeaveParty(target);
+		game->LeaveParty(target);
 	}
 	target->SendDiedTrigger();
 
 	// end the game if everyone in the party gets petrified
-	Game* game = core->GetGame();
 	ProtagonistMode oldPM = game->protagonist;
 	game->SetProtagonistMode(ProtagonistMode::Team);
 	if (game->EveryoneDead()) {
