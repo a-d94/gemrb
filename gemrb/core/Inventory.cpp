@@ -2111,25 +2111,34 @@ HCStrings Inventory::WhyCantEquip(int slot, int twohanded, bool ranged) const
 //hours != 0
 void Inventory::ChargeAllItems(int hours) const
 {
-	//this loop is going from start
-	for (auto item : Slots) {
-		if (!item) {
-			continue;
+	auto recharge = [hours](const Item& item, std::array<ieWord, CHARGE_COUNTERS>& usages) {
+		for (size_t h = 0; h < usages.size(); ++h) {
+			const ITMExtHeader* header = item.GetExtHeader(h);
+			if (!header || !(header->RechargeFlags & IE_ITEM_RECHARGE)) continue;
+			usages[h] = hours ? std::min<int>(usages[h] + hours, header->Charges) : header->Charges;
 		}
+	};
 
+	const bool rechargeBags = core->GetDictionary().Get("Recharge items in bags on rest", 0);
+	std::vector<ResRef> rechargedBags;
+	for (auto item : Slots) {
+		if (!item) continue;
 		const Item* itm = gamedata->GetItem(item->ItemResRef, true);
 		if (!itm) continue;
-		for (size_t h = 0; h < item->Usages.size(); h++) {
-			const ITMExtHeader* header = itm->GetExtHeader(h);
-			if (!header || !(header->RechargeFlags & IE_ITEM_RECHARGE)) {
-				continue;
-			}
-
-			unsigned short add = header->Charges;
-			if (hours && add > hours) add = hours;
-			item->Usages[h] = std::min<ieWord>(add + item->Usages[h], header->Charges);
-		}
+		recharge(*itm, item->Usages);
+		const bool isBag = rechargeBags && core->CheckItemType(itm, SLOT_BAG);
 		gamedata->FreeItem(itm, item->ItemResRef, false);
+		if (!isBag || std::find(rechargedBags.begin(), rechargedBags.end(), item->ItemResRef) != rechargedBags.end()) continue;
+
+		const Store* bag = gamedata->GetStore(item->ItemResRef);
+		if (!bag || !bag->IsBag()) continue;
+		rechargedBags.push_back(item->ItemResRef);
+		for (unsigned int i = 0; auto* stowed = bag->GetItem(i, false); ++i) {
+			const Item* contents = gamedata->GetItem(stowed->ItemResRef, true);
+			if (!contents) continue;
+			recharge(*contents, stowed->Usages);
+			gamedata->FreeItem(contents, stowed->ItemResRef, false);
+		}
 	}
 }
 
