@@ -288,6 +288,7 @@ struct TriggerLink {
 #define BD_NUMERIC   256 //target is numeric
 #define BD_ITEM      512 //talk to an item
 #define BD_NOEMPTY   1024 //don't display '... has nothing to say to you'
+#define BD_PLAYER_INITIATED 2048
 
 #define AF_NONE         0
 #define AF_IMMEDIATE    1

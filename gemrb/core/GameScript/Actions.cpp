@@ -2237,7 +2237,7 @@ void GameScript::PlayerDialogue(Scriptable* Sender, Holder<Action> parameters)
 //we hijack this action for the player initiated dialogue
 void GameScript::NIDSpecial1(Scriptable* Sender, Holder<Action> parameters)
 {
-	BeginDialog(Sender, std::move(parameters), BD_INTERRUPT | BD_TARGET /*| BD_NUMERIC*/ | BD_TALKCOUNT | BD_CHECKDIST);
+	BeginDialog(Sender, std::move(parameters), BD_INTERRUPT | BD_TARGET | BD_TALKCOUNT | BD_CHECKDIST | BD_PLAYER_INITIATED);
 }
 
 void GameScript::NIDSpecial2(Scriptable* Sender, Holder<Action> /*parameters*/)

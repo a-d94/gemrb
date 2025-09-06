@@ -1114,7 +1114,11 @@ void BeginDialog(Scriptable* Sender, const Holder<Action> parameters, int Flags)
 
 	ScriptDebugLog(DebugMode::VARIABLES, "BeginDialog core");
 
-	tar = GetStoredActorFromObject(Sender, parameters, GA_NO_DEAD);
+	int targetFlags = GA_NO_DEAD;
+	if (!(Flags & BD_PLAYER_INITIATED) && core->GetDictionary().Get("Scripted dialogue can target invisible actors", 0)) {
+		targetFlags |= GA_DETECT;
+	}
+	tar = GetStoredActorFromObject(Sender, parameters, targetFlags);
 	if (Flags & BD_OWN) {
 		scr = tar;
 	} else {
