@@ -8584,7 +8584,7 @@ bool Actor::ShouldStopAttack() const
 
 bool Actor::ShouldDrawCircle() const
 {
-	if (Modified[IE_NOCIRCLE]) {
+	if (Modified[IE_NOCIRCLE] || Modified[IE_AVATARREMOVAL] || Modified[IE_SUMMONDISABLE]) {
 		return false;
 	}
 
@@ -8779,8 +8779,8 @@ void Actor::Draw(const Region& vp, Color baseTint, Color tint, BlitFlags flags) 
 		return;
 	}
 
-	//iwd has this flag saved in the creature
-	if (Modified[IE_AVATARREMOVAL]) {
+	// AvatarRemoval is also stored on IWD creatures.
+	if (Modified[IE_AVATARREMOVAL] || Modified[IE_SUMMONDISABLE]) {
 		return;
 	}
 
@@ -10565,6 +10565,10 @@ bool Actor::HasFeat(Feat feat) const
 
 ieDword Actor::ImmuneToProjectile(ieDword projectile) const
 {
+	if (projectile && Modified[IE_DONOTJUMP] == DNJ_BIRD &&
+	    core->GetDictionary().Get("Birds ignore projectile effects", 0)) {
+		return 1;
+	}
 	if (projectile >= projectileImmunity.size()) {
 		return 0;
 	}
@@ -11696,7 +11700,7 @@ String Actor::HPSummaryText() const
 
 String Actor::HeadInfoText(unsigned int flags, bool numericNPCHealth) const
 {
-	if (!(InternalFlags & IF_VISIBLE) || GetStat(IE_AVATARREMOVAL) || !ShouldDrawCircle()) return {};
+	if (!(InternalFlags & IF_VISIBLE) || !ShouldDrawCircle()) return {};
 	if ((GetStat(IE_MC_FLAGS) & MC_NO_TOOLTIPS) || (!InParty && IsInvisibleTo(nullptr))) return {};
 	String text;
 	const auto append = [&](const String& line) {
