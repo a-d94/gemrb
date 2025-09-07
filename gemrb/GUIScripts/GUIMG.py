@@ -50,13 +50,16 @@ def ToggleSpellWindow (btn):
 def InitMageWindow (window):
 	global MageWindow, spellLevelOffset
 	MageWindow = window
+	separateLevels = not Sorcerer and GemRB.GetVar ("Memorize wizard spells in higher slots")
 
 	Button = MageWindow.GetControl (1)
-	Button.OnPress (MagePrevLevelPress)
+	Button.OnPress (lambda: StepMageLevel (-1))
+	Button.OnRightPress ((lambda: StepMageLevel (-1, True)) if separateLevels else None)
 	Button.SetHotKey (GEM_LEFT, 0, True)
 
 	Button = MageWindow.GetControl (2)
-	Button.OnPress (MageNextLevelPress)
+	Button.OnPress (lambda: StepMageLevel (1))
+	Button.OnRightPress ((lambda: StepMageLevel (1, True)) if separateLevels else None)
 	Button.SetHotKey (GEM_RIGHT, 0, True)
 
 	# contingencies
@@ -86,9 +89,8 @@ def InitMageWindow (window):
 	if spellLevelOffset:
 		for i in range (9):
 			Button = MageWindow.GetControl (spellLevelOffset + i)
-			Button.OnPress (RefreshMageLevel)
-			if not Sorcerer and GameCheck.IsBG2OrEE () and GemRB.GetVar ("Memorize wizard spells in higher slots"):
-				Button.OnRightPress (BrowseLowerMageSpells)
+			Button.OnPress (lambda btn: ChangeMageLevel (btn.Value))
+			Button.OnRightPress ((lambda btn: ChangeMageLevel (btn.Value, True)) if separateLevels else None)
 			Button.SetFlags (IE_GUI_BUTTON_RADIOBUTTON, OP_OR)
 			Button.SetVarAssoc ("MageSpellLevel", i)
 
@@ -256,35 +258,20 @@ OpenMageWindow = GUICommonWindows.CreateTopWinLoader(2, "GUIMG", GUICommonWindow
 ToggleSorcererWindow = GUICommonWindows.CreateTopWinLoader(8, "GUIMG", GUICommonWindows.ToggleWindow, InitMageWindow, MageSelectionChanged, True)
 OpenSorcererWindow = GUICommonWindows.CreateTopWinLoader(8, "GUIMG", GUICommonWindows.OpenWindowOnce, InitMageWindow, MageSelectionChanged, True)
 
-def MagePrevLevelPress ():
-	if MageSlotLevel > 0:
-		GemRB.SetVar ("MageSpellLevel", MageSlotLevel - 1)
-		RefreshMageLevel ()
-	return
+def StepMageLevel (delta, keepSlots=False):
+	level = MageSpellLevel if keepSlots else MageSlotLevel
+	ChangeMageLevel (level + delta, keepSlots)
 
-def MageNextLevelPress ():
-	if MageSlotLevel < 8:
-		GemRB.SetVar ("MageSpellLevel", MageSlotLevel + 1)
-		RefreshMageLevel ()
-	return
-
-def RefreshMageLevel ():
+def ChangeMageLevel (level, keepSlots=False):
 	global MageSpellLevel, MageSlotLevel
-
-	MageSpellLevel = MageSlotLevel = GemRB.GetVar ("MageSpellLevel")
-	UpdateMageLevels ()
-
-def BrowseLowerMageSpells (btn):
-	global MageSpellLevel
-	if Sorcerer or btn.Value >= MageSlotLevel:
+	if not 0 <= level <= 8:
 		return
-	MageSpellLevel = btn.Value
-	GemRB.SetVar ("MageSpellLevel", MageSpellLevel)
-	UpdateMageLevels ()
-
-def UpdateMageLevels ():
+	MageSpellLevel = level
+	if not keepSlots or Sorcerer or MageSlotLevel < level:
+		MageSlotLevel = level
+	GemRB.SetVar ("MageSpellLevel", level)
 	if spellLevelOffset:
-		Button = MageWindow.GetControl (spellLevelOffset + MageSpellLevel)
+		Button = MageWindow.GetControl (spellLevelOffset + level)
 		Button.SetState (IE_GUI_BUTTON_SELECTED)
 	UpdateMageWindow (MageWindow)
 	return
