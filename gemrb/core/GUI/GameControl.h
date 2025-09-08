@@ -45,6 +45,7 @@ class GEM_EXPORT GameControl : public View {
 private:
 	ieDword lastActorID = 0;
 	mutable bool tabHeadInfo = false;
+	mutable bool tabContainerHighlights = false;
 	ieDword trackerID = 0;
 	ieDword distance = 0; //tracking distance
 	std::vector<Actor*> highlighted;

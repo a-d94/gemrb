@@ -115,7 +115,7 @@ GameControl::GameControl(const Region& frame)
 	EventMgr::EventCallback cb = METHOD_CALLBACK(&GameControl::OnGlobalMouseMove, this);
 	eventMonitors[0] = EventMgr::RegisterEventMonitor(cb, Event::MouseMoveMask);
 	EventMgr::EventCallback cb2 = METHOD_CALLBACK(&GameControl::DispatchEvent, this);
-	eventMonitors[1] = EventMgr::RegisterEventMonitor(cb2, Event::KeyDownMask);
+	eventMonitors[1] = EventMgr::RegisterEventMonitor(cb2, Event::AllKeyMask);
 }
 
 GameControl::~GameControl()
@@ -533,8 +533,14 @@ void GameControl::OutlineContainers() const
 	const Map* area = game->GetCurrentArea();
 
 	for (const auto& container : area->TMap->GetContainers()) {
+		container->Highlight = false;
 		if (container->Flags & CONT_DISABLED) {
 			continue;
+		}
+
+		if (tabContainerHighlights && area->IsVisible(container->Pos)) {
+			container->Highlight = true;
+			container->outlineColor = displaymsg->GetColor(GUIColors::HOVERCONTAINER);
 		}
 
 		if (overMe == container.get()) {
@@ -686,12 +692,18 @@ static void DisplayHeadHPNames(bool enable, const Region& vp)
 // it's used both for tooltips everywhere and hp display on game control
 bool GameControl::DispatchEvent(const Event& event) const
 {
+	if (event.type == Event::KeyUp) {
+		if (event.keyboard.keycode == GEM_TAB) tabContainerHighlights = false;
+		return false;
+	}
+
 	if (!window || window->IsDisabled() || (Flags() & IgnoreEvents)) {
 		return false;
 	}
 
 	if (event.keyboard.keycode == GEM_TAB) {
 		const auto& vars = core->GetDictionary();
+		tabContainerHighlights = vars.Get("Highlight containers on tab", 0);
 		if (vars.Get("Head info flags", 0)) {
 			const bool toggles = vars.Get("Tab toggles head info", 0);
 			if (!toggles) tabHeadInfo = true;
@@ -2752,6 +2764,7 @@ void GameControl::ChangeMap(const Actor* pc, bool forced)
 		// we are single threaded, but game loading runs its own event loop which will cause events/drawing to come in
 		SetDisabled(true);
 		tabHeadInfo = false;
+		tabContainerHighlights = false;
 		ClearMouseState();
 
 		dialoghandler->EndDialog();
