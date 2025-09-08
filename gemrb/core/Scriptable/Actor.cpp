@@ -3053,12 +3053,14 @@ void Actor::RefreshHP()
 
 int Actor::GetStyleExtraAPR(bool& isEligible) const
 {
-	if (third || weaponInfo[0].wflags & WEAPON_RANGED) return 0;
+	if (third) return 0;
+	const bool extendedAPR = core->GetDictionary().Get("Extended weapon APR bonuses", 0);
+	if (!extendedAPR && (weaponInfo[0].wflags & WEAPON_RANGED)) return 0;
 
 	ieDword stars = GetProficiency(weaponInfo[0].prof) & PROFS_MASK;
 	// tenser's transformation ensures the actor is at least proficient with any weapon
 	if (!stars && HasSpellState(SS_TENSER)) stars = 1;
-	if (!stars) return 0;
+	if (!stars && !extendedAPR) return 0;
 	// ... except monks are marked as receiving the warrior apr bonus, but don't actually get it
 	if (weaponInfo[0].prof == 254) return 0;
 
@@ -3141,29 +3143,18 @@ void Actor::RefreshPCStats()
 			defaultattacks += 2;
 		}
 		bool eligibleForFullBonus = false;
-		int bonus = GetStyleExtraAPR(eligibleForFullBonus);
-		if (bonus) {
-			// In bg2 the proficiency and warrior level bonus is added after effects, so also ranged weapons are affected,
-			// since their rate of fire (apr) is set using an effect with a flat modifier.
-			// SetBase will compensate only for the difference between the current two stats, not considering the default
-			// example: actor with a bow gets 4 due to the equipping effect, while the wspatck bonus is 0-3
-			// the adjustment results in a base of 2-5 (2+[0-3]) and the modified stat degrades to 4+(4-[2-5]) = 8-[2-5] = 3-6
-			// instead of 4+[0-3] = 4-7
-			// For a master ranger at level 14, the difference ends up as 2 (1 apr).
-			defaultattacks += bonus;
-			if (eligibleForFullBonus) {
-				int mod = Modified[IE_NUMBEROFATTACKS] - BaseStats[IE_NUMBEROFATTACKS];
-				BaseStats[IE_NUMBEROFATTACKS] = defaultattacks;
-				if (fxqueue.HasEffectWithParam(fx_attacks_per_round_modifier_ref, 1)) { // launcher sets base APR
-					Modified[IE_NUMBEROFATTACKS] += bonus; // no default
-				} else {
-					Modified[IE_NUMBEROFATTACKS] = BaseStats[IE_NUMBEROFATTACKS] + mod;
-				}
+		const int bonus = GetStyleExtraAPR(eligibleForFullBonus);
+		defaultattacks += bonus;
+		if ((bonus && eligibleForFullBonus) || core->GetDictionary().Get("Extended weapon APR bonuses", 0)) {
+			// Add the style bonus to flat launcher APR, or preserve the effect delta on natural APR.
+			const int effectDelta = Modified[IE_NUMBEROFATTACKS] - BaseStats[IE_NUMBEROFATTACKS];
+			BaseStats[IE_NUMBEROFATTACKS] = defaultattacks;
+			if (fxqueue.HasEffectWithParam(fx_attacks_per_round_modifier_ref, 1)) {
+				Modified[IE_NUMBEROFATTACKS] += bonus;
 			} else {
-				SetBase(IE_NUMBEROFATTACKS, defaultattacks);
+				Modified[IE_NUMBEROFATTACKS] = defaultattacks + effectDelta;
 			}
 		} else {
-			// unproficient user - force defaultattacks
 			SetBase(IE_NUMBEROFATTACKS, defaultattacks);
 		}
 	}
