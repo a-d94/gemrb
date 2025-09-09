@@ -1656,6 +1656,11 @@ bool Scriptable::AuraPolluted()
 		return false;
 	}
 
+	if (actor->GetStat(IE_EA) <= EA_CONTROLLED && core->GetDictionary().Get("No aura taint outside of combat", 0)) {
+		const Game* game = core->GetGame();
+		if (!game->PartyAttack && !game->AnyPCInCombat()) return false;
+	}
+
 	// sorry, you'll have to recover first
 	return true;
 }
