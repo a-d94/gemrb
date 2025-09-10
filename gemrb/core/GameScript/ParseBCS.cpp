@@ -7,11 +7,44 @@
 #include "GSUtils.h"
 #include "GameScript.h"
 
+#include "GameData.h"
+#include "Streams/DataStream.h"
 #include "Strings/String.h"
 
 #include <cctype>
 
 namespace GemRB {
+
+// WeiDU edits may leave blank lines between encoded records.
+static bool ReadBCSLine(DataStream* stream, std::string& line)
+{
+	while (stream->ReadLine(line) != DataStream::Error) {
+		if (line.find_first_not_of(' ') != std::string::npos) return true;
+	}
+	return false;
+}
+
+Script* GameScript::CacheScript(const ResRef& resRef, bool AIScript)
+{
+	if (Script* cached = BcsCache.GetResource(resRef)) return cached;
+
+	const SClass_ID type = AIScript ? IE_BS_CLASS_ID : IE_BCS_CLASS_ID;
+	std::unique_ptr<DataStream> stream(gamedata->GetResourceStream(resRef, type));
+	if (!stream) return nullptr;
+
+	std::string line;
+	if (!ReadBCSLine(stream.get(), line) || line.compare(0, 2, "SC") != 0) {
+		Log(WARNING, "GameScript", "Not a Compiled Script file");
+		return nullptr;
+	}
+
+	auto script = BcsCache.SetAt(resRef).first;
+	while (auto block = ReadResponseBlock(stream.get())) {
+		if (!ReadBCSLine(stream.get(), line)) break;
+		script->responseBlocks.push_back(std::move(block));
+	}
+	return script;
+}
 
 static int ParseInt(const char*& src)
 {
@@ -103,12 +136,11 @@ static Holder<Object> DecodeObject(const std::string& line)
 static Holder<Trigger> ReadTrigger(DataStream* stream)
 {
 	std::string line;
-	stream->ReadLine(line);
-	if (line.compare(0, 2, "TR") != 0) {
+	if (!ReadBCSLine(stream, line) || line.compare(0, 2, "TR") != 0) {
 		return nullptr;
 	}
 
-	stream->ReadLine(line);
+	if (!ReadBCSLine(stream, line)) return nullptr;
 	Holder<Trigger> tR = MakeHolder<Trigger>();
 	// this exists only in PST?
 	if (HasTriggerPoint) {
@@ -125,25 +157,18 @@ static Holder<Trigger> ReadTrigger(DataStream* stream)
 	StringToLower(tR->string0Parameter);
 	StringToLower(tR->string1Parameter);
 	tR->triggerID &= 0x3fff;
-
-	stream->ReadLine(line);
+	if (!ReadBCSLine(stream, line)) return nullptr;
 	tR->objectParameter = DecodeObject(line);
+	if (!ReadBCSLine(stream, line) || tR->triggerID >= MAX_TRIGGERS) return nullptr;
 	if (triggerflags[tR->triggerID] & TF_HAS_OBJECT && !tR->objectParameter) tR->flags |= TF_MISSING_OBJECT;
 	tR->flags |= TF_PRECOMPILED;
-
-	stream->ReadLine(line);
-	// discard invalid triggers, so they won't cause a crash
-	if (tR->triggerID >= MAX_TRIGGERS) {
-		return nullptr;
-	}
 	return tR;
 }
 
 static Holder<Condition> ReadCondition(DataStream* stream)
 {
 	std::string line;
-	stream->ReadLine(line, 10);
-	if (line.compare(0, 2, "CO") != 0) {
+	if (!ReadBCSLine(stream, line) || line.compare(0, 2, "CO") != 0) {
 		return nullptr;
 	}
 
@@ -177,22 +202,21 @@ static Holder<Condition> ReadCondition(DataStream* stream)
 Holder<ResponseBlock> GameScript::ReadResponseBlock(DataStream* stream)
 {
 	std::string line;
-	stream->ReadLine(line, 10);
-	if (line.compare(0, 2, "CR") != 0) {
+	if (!ReadBCSLine(stream, line) || line.compare(0, 2, "CR") != 0) {
 		return nullptr;
 	}
 
 	auto rB = MakeHolder<ResponseBlock>();
 	rB->condition = ReadCondition(stream);
 	rB->responseSet = ReadResponseSet(stream);
+	if (!rB->condition || !rB->responseSet) return nullptr;
 	return rB;
 }
 
 Holder<ResponseSet> GameScript::ReadResponseSet(DataStream* stream)
 {
 	std::string line;
-	stream->ReadLine(line, 10);
-	if (line.compare(0, 2, "RS") != 0) {
+	if (!ReadBCSLine(stream, line) || line.compare(0, 2, "RS") != 0) {
 		return nullptr;
 	}
 
@@ -210,14 +234,13 @@ Holder<ResponseSet> GameScript::ReadResponseSet(DataStream* stream)
 Holder<Response> GameScript::ReadResponse(DataStream* stream)
 {
 	std::string line;
-	stream->ReadLine(line);
-	if (line.compare(0, 2, "RE") != 0) {
+	if (!ReadBCSLine(stream, line) || line.compare(0, 2, "RE") != 0) {
 		return nullptr;
 	}
 
 	auto rE = MakeHolder<Response>();
 	rE->weight = 0;
-	stream->ReadLine(line, 1024);
+	if (!ReadBCSLine(stream, line)) return nullptr;
 	char* poi;
 	rE->weight = strtounsigned<uint8_t>(line.c_str(), &poi, 10);
 	if (strncmp(poi, "AC", 2) != 0) {
@@ -227,18 +250,16 @@ Holder<Response> GameScript::ReadResponse(DataStream* stream)
 	while (true) {
 		// not autofreed, because it is referenced by the Script
 		Holder<Action> aC = Action::MakeAction();
-		stream->ReadLine(line, 1024);
+		if (!ReadBCSLine(stream, line)) return nullptr;
 		aC->actionID = strtounsigned<uint16_t>(line.c_str(), nullptr, 10);
 		for (int i = 0; i < 3; i++) {
-			stream->ReadLine(line, 1024);
+			if (!ReadBCSLine(stream, line)) return nullptr;
 			Holder<Object> oB = DecodeObject(line);
 			aC->objects[i] = std::move(oB);
-			if (i != 2) {
-				stream->ReadLine(line, 1024);
-			}
+			if (i != 2 && !ReadBCSLine(stream, line)) return nullptr;
 		}
 
-		stream->ReadLine(line);
+		if (!ReadBCSLine(stream, line)) return nullptr;
 		sscanf(line.data(), R"(%d %d %d %d %d"%[^"]" "%[^"]" AC)",
 		       &aC->int0Parameter, &aC->pointParameter.x, &aC->pointParameter.y,
 		       &aC->int1Parameter, &aC->int2Parameter, aC->string0Parameter.begin(),
@@ -263,7 +284,7 @@ Holder<Response> GameScript::ReadResponse(DataStream* stream)
 
 		rE->actions.push_back(std::move(aC));
 
-		stream->ReadLine(line);
+		if (!ReadBCSLine(stream, line)) return nullptr;
 		if (line.compare(0, 2, "RE") == 0) {
 			break;
 		}

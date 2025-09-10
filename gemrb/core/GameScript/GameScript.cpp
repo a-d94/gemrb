@@ -1813,41 +1813,6 @@ GameScript::~GameScript(void)
 	BcsCache.DecRef(Name, true);
 }
 
-Script* GameScript::CacheScript(const ResRef& resRef, bool AIScript)
-{
-	SClass_ID type = AIScript ? IE_BS_CLASS_ID : IE_BCS_CLASS_ID;
-
-	Script* cachedScript = BcsCache.GetResource(resRef);
-	if (cachedScript) {
-		return cachedScript;
-	}
-
-	DataStream* stream = gamedata->GetResourceStream(resRef, type);
-	if (!stream) {
-		return NULL;
-	}
-
-	std::string line;
-	stream->ReadLine(line, 10);
-	if (line.compare(0, 2, "SC") != 0) {
-		Log(WARNING, "GameScript", "Not a Compiled Script file");
-		delete stream;
-		return nullptr;
-	}
-
-	auto newScript = BcsCache.SetAt(resRef).first;
-
-	while (true) {
-		Holder<ResponseBlock> rB = ReadResponseBlock(stream);
-		if (!rB)
-			break;
-		newScript->responseBlocks.push_back(std::move(rB));
-		stream->ReadLine(line, 10);
-	}
-	delete stream;
-	return newScript;
-}
-
 /*
  * if you pass non-NULL parameters, continuing is set to whether we Continue()ed
  * (should start false and be passed to next script's Update),
