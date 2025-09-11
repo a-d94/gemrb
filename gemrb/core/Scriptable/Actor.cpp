@@ -7770,7 +7770,13 @@ void Actor::FinishAttack()
 
 unsigned int Actor::GetWeaponRange(bool leftOrRight) const
 {
-	return std::min(weaponInfo[leftOrRight].range, GetVisualRange());
+	const bool hasOffhand = weaponInfo[1].extHeader != nullptr;
+	unsigned int range = weaponInfo[leftOrRight && hasOffhand].range;
+	if (hasOffhand && weaponInfo[0].extHeader &&
+	    core->GetDictionary().Get("Dual wielding uses the shorter weapon range", 0)) {
+		range = std::min(weaponInfo[0].range, weaponInfo[1].range);
+	}
+	return std::min(range, GetVisualRange());
 }
 
 int Actor::WeaponDamageBonus(const WeaponInfo& wi) const
