@@ -9515,7 +9515,10 @@ static PyObject* GemRB_DropDraggedItem(PyObject* /*self*/, PyObject* args)
 	if (!item) {
 		return PyLong_FromLong(ASI_FAILED);
 	}
-	bool ranged = item->GetWeaponHeader(true) != nullptr;
+	const auto* rangedHeader = item->GetWeaponHeader(true);
+	const bool ranged = rangedHeader &&
+			    (rangedHeader->AttackType != ITEM_AT_PROJECTILE ||
+			     !core->GetDictionary().Get("Dual wielding with throwing weapons", 0));
 
 	// can't equip item because of similar already equipped
 	if (Effect) {

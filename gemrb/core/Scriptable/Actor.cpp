@@ -3145,12 +3145,15 @@ void Actor::RefreshPCStats()
 		bool eligibleForFullBonus = false;
 		const int bonus = GetStyleExtraAPR(eligibleForFullBonus);
 		defaultattacks += bonus;
-		if ((bonus && eligibleForFullBonus) || core->GetDictionary().Get("Extended weapon APR bonuses", 0)) {
+		const bool thrownWithOffhand = dualWielding && weaponInfo[1].extHeader &&
+					       (weaponInfo[0].wflags & WEAPON_RANGED) &&
+					       core->GetDictionary().Get("Dual wielding with throwing weapons", 0);
+		if ((bonus && eligibleForFullBonus) || thrownWithOffhand || core->GetDictionary().Get("Extended weapon APR bonuses", 0)) {
 			// Add the style bonus to flat launcher APR, or preserve the effect delta on natural APR.
 			const int effectDelta = Modified[IE_NUMBEROFATTACKS] - BaseStats[IE_NUMBEROFATTACKS];
 			BaseStats[IE_NUMBEROFATTACKS] = defaultattacks;
 			if (fxqueue.HasEffectWithParam(fx_attacks_per_round_modifier_ref, 1)) {
-				Modified[IE_NUMBEROFATTACKS] += bonus;
+				Modified[IE_NUMBEROFATTACKS] += bonus + (thrownWithOffhand ? 2 : 0);
 			} else {
 				Modified[IE_NUMBEROFATTACKS] = defaultattacks + effectDelta;
 			}
@@ -6444,6 +6447,9 @@ void Actor::GetPrevAnimation()
 
 int Actor::IsDualWielding() const
 {
+	if (core->QuerySlotEffects(inventory.GetEquippedSlot()) == SLOT_EFFECT_MISSILE &&
+	    core->GetDictionary().Get("Dual wielding with throwing weapons", 0)) return 0;
+
 	// // if this function ever becomes redundant when populating WeaponInfo, it can then be simplified
 	// if (inventory.MagicSlotEquipped() || inventory.FistsEquipped()) return 0; // probably not needed, but playing it safe
 	// return (weaponInfo[0].extHeader && weaponInfo[1].extHeader) ? 1 : 0;
@@ -7773,7 +7779,9 @@ unsigned int Actor::GetWeaponRange(bool leftOrRight) const
 	const bool hasOffhand = weaponInfo[1].extHeader != nullptr;
 	unsigned int range = weaponInfo[leftOrRight && hasOffhand].range;
 	if (hasOffhand && weaponInfo[0].extHeader &&
-	    core->GetDictionary().Get("Dual wielding uses the shorter weapon range", 0)) {
+	    (core->GetDictionary().Get("Dual wielding uses the shorter weapon range", 0) ||
+	     (((weaponInfo[0].wflags | weaponInfo[1].wflags) & WEAPON_RANGED) &&
+	      core->GetDictionary().Get("Dual wielding with throwing weapons", 0)))) {
 		range = std::min(weaponInfo[0].range, weaponInfo[1].range);
 	}
 	return std::min(range, GetVisualRange());

@@ -1425,6 +1425,7 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 	WeaponInfo& wi = Owner->weaponInfo[leftOrRight];
 	wi.slot = GetEquippedSlot();
 	bool ranged = (core->QuerySlotEffects(wi.slot) & SLOT_EFFECT_MISSILE) == SLOT_EFFECT_MISSILE; // detect ammo slot
+	const bool dualThrowing = core->GetDictionary().Get("Dual wielding with throwing weapons", 0);
 	wi.extHeader = nullptr; // for the error paths; properly set at the end
 	wi.item = nullptr;
 	wi.wflags = 0;
@@ -1465,25 +1466,31 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 		}
 	}
 	hittingHeader = item->GetExtHeader(headerIdx);
+	if (leftOrRight && dualThrowing) {
+		const auto* thrown = item->GetWeaponHeader(true);
+		if (thrown && thrown->AttackType == ITEM_AT_PROJECTILE) hittingHeader = thrown;
+	}
 
 	if (!hittingHeader) { // ar2808 elf has the misc3b moonblade equipped ... and it has no headers
 		gamedata->FreeItem(item, weapon->ItemResRef, false);
 		return;
 	}
 	ieDword strengthFlags = hittingHeader->RechargeFlags;
+	const bool thrownWithoutLauncher = dualThrowing && !ranged && hittingHeader->AttackType == ITEM_AT_PROJECTILE;
 	if (hittingHeader->AttackType == ITEM_AT_PROJECTILE) ranged = true; // throwing weapon
 
 	const bool noBackstabRestrictions = core->GetDictionary().Get("All Weapons Backstab", 0);
 	if (ranged) {
 		wi.backstabbing = noBackstabRestrictions || (hittingHeader->RechargeFlags & IE_ITEM_BACKSTAB);
 		wi.wflags = WEAPON_RANGED;
+		if (leftOrRight && thrownWithoutLauncher) wi.wflags |= WEAPON_LEFTHAND;
 
 		// deal with data we need to use from the launcher
 		int tmpSlot = wi.slot; // GetUsedWeapon will modify it!
-		const CREItem* launcher = GetUsedWeapon(false, tmpSlot);
-		const Item* launcherItem = gamedata->GetItem(launcher->ItemResRef, true);
+		const CREItem* launcher = thrownWithoutLauncher ? weapon : GetUsedWeapon(false, tmpSlot);
+		const Item* launcherItem = thrownWithoutLauncher ? item : gamedata->GetItem(launcher->ItemResRef, true);
 		assert(launcherItem);
-		const ITMExtHeader* launcherHeader = launcherItem->GetExtHeader(0);
+		const ITMExtHeader* launcherHeader = thrownWithoutLauncher ? hittingHeader : launcherItem->GetExtHeader(0);
 		assert(launcherHeader);
 		// range has to be from the weapon, the projectile has no effect on it
 		wi.range = launcherHeader->Range + 1;
@@ -1499,11 +1506,11 @@ void Inventory::CacheWeaponInfo(bool leftOrRight) const
 		wi.prof = launcherItem->WeaProf;
 		// the magic of the bow and the arrow do not add up
 		wi.enchantment = std::max(item->Enchantment, launcherItem->Enchantment);
-		if (launcherHeader->RechargeFlags & IE_ITEM_KEEN) {
+		if (!thrownWithoutLauncher && (launcherHeader->RechargeFlags & IE_ITEM_KEEN)) {
 			// both launchers and ammo can be keen (00arow87)
 			wi.critrange--;
 		}
-		gamedata->FreeItem(launcherItem, launcher->ItemResRef, false);
+		if (!thrownWithoutLauncher) gamedata->FreeItem(launcherItem, launcher->ItemResRef, false);
 	} else {
 		wi.wflags = WEAPON_MELEE;
 		if (leftOrRight && Owner->IsDualWielding()) {
@@ -2042,6 +2049,7 @@ inline HCStrings Inventory::CanUseShieldSlot(int slot, bool ranged) const
 			return HCStrings::TwohandedUsed;
 		}
 	}
+	if (ranged) return HCStrings::NoRangedOffhand;
 
 	const CREItem* item = GetSlotItem(slot);
 	if (!item) return HCStrings::count;
@@ -2050,8 +2058,6 @@ inline HCStrings Inventory::CanUseShieldSlot(int slot, bool ranged) const
 		return HCStrings::TwohandedUsed;
 	} else if (item->Flags & IE_INV_ITEM_NOT_OFFHAND) {
 		return HCStrings::TwohandedUsed;
-	} else if (ranged) {
-		return HCStrings::NoRangedOffhand;
 	}
 	return HCStrings::count;
 }
