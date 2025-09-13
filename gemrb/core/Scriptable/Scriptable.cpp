@@ -267,7 +267,7 @@ void Scriptable::TickScripting()
 		}
 	}
 
-	if (!needsUpdate) {
+	if (!needsUpdate && !(InternalFlags&IF_JUSTDIED)) {
 		IdleTicks++;
 		return;
 	}
