@@ -5955,12 +5955,11 @@ int fx_protection_secondary_type(Scriptable* /*Owner*/, Actor* target, Effect* /
 //0xce Protection:Spell
 int fx_resist_spell(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
-	if (fx->Resource != fx->SourceRef) {
-		STAT_BIT_OR(IE_IMMUNITY, IMM_RESOURCE);
-		return FX_APPLIED;
-	}
-	//this has effect only on first apply, it will stop applying the spell
-	return FX_ABORT;
+	if (fx->Resource.IsEmpty()) return FX_ABORT;
+	// Source immunity is checked before an incoming spell's effects are applied.
+	// The first cast can therefore install a protection against later copies.
+	STAT_BIT_OR(IE_IMMUNITY, IMM_RESOURCE);
+	return FX_APPLIED;
 }
 
 //0xce (same place as in bg2, but different targeting)
@@ -5970,11 +5969,7 @@ int fx_resist_spell2(Scriptable* Owner, Actor* target, Effect* fx)
 		return FX_NOT_APPLIED;
 	}
 
-	if (fx->Resource != fx->SourceRef || core->config.UseAsLibrary) { // extend the lifetime when savetesting
-		return FX_APPLIED;
-	}
-	//this has effect only on first apply, it will stop applying the spell
-	return FX_ABORT;
+	return !fx->Resource.IsEmpty() || core->config.UseAsLibrary ? FX_APPLIED : FX_ABORT;
 }
 
 // ??? Protection:SpellDec
