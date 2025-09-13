@@ -286,11 +286,14 @@ void CharAnimations::MaybeUpdateMainPalette(const Animation& anim)
 {
 	if (previousStanceID != stanceID && GetAnimType() != IE_ANI_TWO_PIECE) {
 		// Test if the palette in question is actually different to the one loaded.
-		Holder<Palette> palette = anim.GetFrame(0)->GetPalette();
+		const auto firstFrame = anim.GetFrame(0);
+		if (!firstFrame) return;
+		const Holder<Palette> palette = firstFrame->GetPalette();
+		if (!palette) return;
 		if (!PartPalettes[PaletteType::MAIN] || *PartPalettes[PaletteType::MAIN] != *palette) {
 			PaletteResRef[UnderType(PaletteType::MAIN)].Reset();
 
-			if (palette) PartPalettes[PaletteType::MAIN] = MakeHolder<Palette>(*palette);
+			PartPalettes[PaletteType::MAIN] = MakeHolder<Palette>(*palette);
 			SetupColors(PaletteType::MAIN);
 		}
 	}
