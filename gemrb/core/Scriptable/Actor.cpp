@@ -425,11 +425,12 @@ void Actor::SetAnimationID(stat_t animID)
 			SetBase(IE_MOVEMENTRATE, rate);
 		}
 	} else {
-		Log(MESSAGE, "Actor", "No moverate.2da found, using animation ({:#x}) for speed fallback!", animID);
+		Log(MESSAGE, "Actor", "No moverate.2da found for animation {:#x}; using fallback speed.", animID);
 	}
 	if (row == TableMgr::npos) {
-		const auto* anim = anims->GetAnimation(IE_ANI_WALK, S);
-		if (anim) {
+		if (core->GetDictionary().Get("Fixed movement rate for unlisted animations", 0)) {
+			SetBase(IE_MOVEMENTRATE, 10);
+		} else if (const auto* anim = anims->GetAnimation(IE_ANI_WALK, S)) {
 			SetBase(IE_MOVEMENTRATE, anim->at(0)->GetFrameCount());
 		} else {
 			Log(WARNING, "Actor", "Unable to determine movement rate for animation {:#x}!", animID);
