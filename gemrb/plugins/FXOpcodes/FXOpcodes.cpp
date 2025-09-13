@@ -5568,7 +5568,9 @@ int fx_move_to_area(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		// Active temporary allies should keep their local actor and quickslots intact.
 		if (!target->Persistent() && target->GetStat(IE_EA) <= EA_CONTROLLABLE &&
 		    core->GetDictionary().Get("Move summons between areas", 0)) {
-			MoveBetweenAreasCore(target, fx->Resource, targetPos, fx->Parameter2, true);
+			if (target->AreaName != fx->Resource) {
+				MoveBetweenAreasCore(target, fx->Resource, targetPos, fx->Parameter2, true);
+			}
 			return FX_NOT_APPLIED;
 		}
 
