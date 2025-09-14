@@ -5029,10 +5029,12 @@ int fx_replace_creature(Scriptable* Owner, Actor* target, Effect* fx)
 			target->LastDamageType |= DAMAGE_CHUNKING;
 			target->NewBase(IE_HITPOINTS, (Actor::stat_t) -100, MOD_ABSOLUTE);
 			target->Die(Owner);
+
 			// we also have to remove any party members or their corpses will stay around
-			if (target->InParty) {
-				int slot = core->GetGame()->LeaveParty(target);
-				core->GetGame()->DelNPC(slot);
+			if (target->InParty && core->GetGame()->GetPartySize(false) > 1) {
+				Game* game = core->GetGame();
+				const int slot = game->LeaveParty(target);
+				game->DelNPC(slot);
 				target->SetPersistent(-1);
 			}
 			target->SetBase(IE_MC_FLAGS, target->GetBase(IE_MC_FLAGS) & ~MC_KEEP_CORPSE);
