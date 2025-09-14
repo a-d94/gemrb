@@ -8552,8 +8552,9 @@ bool Actor::AdvanceAnimations()
 	const auto& first = currentStance.anim[0].first;
 	auto firstShadow = currentStance.shadow.empty() ? nullptr : currentStance.shadow[0].first;
 
-	// advance first (main) animation by one frame (in sync)
-	if (Immobile()) {
+	// A dying actor must finish its animation even if held, unless time is stopped for it.
+	const bool deathAnimation = stanceID == IE_ANI_DIE && (InternalFlags & IF_REALLYDIED);
+	if (deathAnimation ? core->GetGame()->TimeStoppedFor(this) : Immobile()) {
 		// update animation, continue last-displayed frame
 		first->LastFrame();
 		if (firstShadow) {

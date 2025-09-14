@@ -2414,8 +2414,11 @@ bool Map::BehindWall(const Point& pos, const Region& r) const
 
 Priority Map::SetPriority(Actor* actor, bool& hostilesNew, ieDword gameTime) const
 {
-	ieDword stance = actor->GetStance();
-	ieDword internalFlag = actor->GetInternalFlag();
+	const ieDword internalFlag = actor->GetInternalFlag();
+	// Give dying actors their last script tick even if normally out of schedule.
+	if (internalFlag & IF_JUSTDIED) return Priority::RunScripts;
+
+	const ieDword stance = actor->GetStance();
 	bool scheduled = actor->Schedule(gameTime, false);
 
 	Priority priority;
