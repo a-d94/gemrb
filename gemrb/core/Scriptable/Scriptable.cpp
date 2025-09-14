@@ -678,12 +678,15 @@ bool Scriptable::MatchTrigger(unsigned short id, ieDword param) const
 	return false;
 }
 
-bool Scriptable::MatchTriggerWithObject(unsigned short id, const Object* obj, ieDword param) const
+bool Scriptable::MatchTriggerWithObject(unsigned short id, const Object* obj, ieDword param, ieDword* matchedActor)
 {
-	for (auto& trigger : triggers) {
+	for (const auto& trigger : triggers) {
 		if (trigger.triggerID != id) continue;
 		if (param && trigger.param2 != param) continue;
 		if (!MatchActor(this, trigger.param1, obj)) continue;
+		// The most recently queued event may differ from the one this trigger matched.
+		SetLastTrigger(id, trigger.param1);
+		if (matchedActor) *matchedActor = trigger.param1;
 		return true;
 	}
 

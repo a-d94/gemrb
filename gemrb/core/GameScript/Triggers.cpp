@@ -3401,10 +3401,10 @@ int GameScript::IsFacingObject(Scriptable* Sender, const Trigger* parameters)
 
 int GameScript::AttackedBy(Scriptable* Sender, const Trigger* parameters)
 {
-	bool match = Sender->MatchTriggerWithObject(trigger_attackedby, parameters->objectParameter.get(), parameters->int0Parameter);
-	const Scriptable* target = GetScriptableFromObject(Sender, parameters);
-	if (match && target && target != Sender && Sender->Type == ST_ACTOR) {
-		Sender->objects.LastMarked = target->GetGlobalID();
+	ieDword attacker;
+	const bool match = Sender->MatchTriggerWithObject(trigger_attackedby, parameters->objectParameter.get(), parameters->int0Parameter, &attacker);
+	if (match && Sender->Type == ST_ACTOR && attacker != Sender->GetGlobalID()) {
+		Sender->objects.LastMarked = attacker;
 	}
 	return match;
 }
@@ -3505,10 +3505,10 @@ int GameScript::HelpEX(Scriptable* Sender, const Trigger* parameters)
 
 int GameScript::Help_Trigger(Scriptable* Sender, const Trigger* parameters)
 {
-	bool match = Sender->MatchTriggerWithObject(trigger_help, parameters->objectParameter.get());
-	const Scriptable* target = GetScriptableFromObject(Sender, parameters);
-	if (match && target && Sender->Type == ST_ACTOR) {
-		Sender->objects.LastMarked = target->GetGlobalID();
+	ieDword helper;
+	const bool match = Sender->MatchTriggerWithObject(trigger_help, parameters->objectParameter.get(), 0, &helper);
+	if (match && Sender->Type == ST_ACTOR) {
+		Sender->objects.LastMarked = helper;
 	}
 	return match;
 }
