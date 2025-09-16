@@ -4358,6 +4358,17 @@ static bool CanGetChunked(const Actor* actor)
 	return true;
 }
 
+static void NotifyHostileCombat(const Actor* attacker, const Actor* target)
+{
+	const auto attackerEA = attacker->GetStat(IE_EA);
+	const auto targetEA = target->GetStat(IE_EA);
+	if (((attackerEA <= EA_CONTROLLABLE && targetEA > EA_GOODCUTOFF) ||
+	     (targetEA <= EA_CONTROLLABLE && attackerEA >= EA_EVILCUTOFF)) &&
+	    core->GetDictionary().Get("Detect combat from hostile actions", 0)) {
+		core->GetGame()->PartyAttack = true;
+	}
+}
+
 //returns actual damage
 DamageResult Actor::Damage(int damage, int damagetype, Scriptable* hitter, int modtype, int critical, int saveflags, int specialFlags)
 {
@@ -4399,6 +4410,8 @@ DamageResult Actor::Damage(int damage, int damagetype, Scriptable* hitter, int m
 			Log(ERROR, "Actor", "Invalid damage modifier type!");
 			return {};
 	}
+
+	if (act && damage > 0) NotifyHostileCombat(act, this);
 
 	if (GetStat(IE_EXTSTATE_ID) & EXTSTATE_EYE_MAGE) {
 		if (damagetype & (DAMAGE_FIRE | DAMAGE_COLD | DAMAGE_ACID | DAMAGE_ELECTRICITY)) {
@@ -6722,6 +6735,7 @@ void Actor::SetModalSpell(enum Modal state, const ResRef& spell)
 void Actor::AttackedBy(const Actor* attacker)
 {
 	AddTrigger(TriggerEntry(trigger_attackedby, attacker->GetGlobalID()));
+	NotifyHostileCombat(attacker, this);
 	if (attacker->GetStat(IE_EA) != EA_PC && Modified[IE_EA] != EA_PC) {
 		objects.LastAttacker = attacker->GetGlobalID();
 	}

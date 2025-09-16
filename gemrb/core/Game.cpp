@@ -1532,11 +1532,7 @@ bool Game::PartyOverflow() const
 
 bool Game::AnyPCInCombat() const
 {
-	if (!CombatCounter) {
-		return false;
-	}
-
-	return true;
+	return CombatCounter || (PartyAttack && core->GetDictionary().Get("Detect combat from hostile actions", 0));
 }
 
 //returns true if the protagonist (or the whole party died)
@@ -1607,14 +1603,17 @@ void Game::UpdateScripts()
 	// after it gives the workers a little more time to publish.
 	PathFinderScheduler::DrainCompletedPathsEarly();
 
-	PartyAttack = false;
+	if (!core->GetDictionary().Get("Detect combat from hostile actions", 0)) PartyAttack = false;
 
 	for (size_t idx = 0; idx < Maps.size(); idx++) {
 		Maps[idx]->UpdateScripts();
 	}
 
+	const bool partyAttack = PartyAttack;
+	PartyAttack = false;
+
 	bool combatEnded = false;
-	if (PartyAttack) {
+	if (partyAttack) {
 		//ChangeSong will set the battlesong only if CombatCounter is nonzero
 		CombatCounter = 150;
 	} else if (CombatCounter) {
@@ -1624,8 +1623,8 @@ void Game::UpdateScripts()
 
 	// change song if we got attacked, combat stopped or perhaps if nothing is playing
 	// hard switch only at combat start
-	if (ShouldChangeSong(PartyAttack || combatEnded)) {
-		ChangeSong(false, PartyAttack);
+	if (ShouldChangeSong(partyAttack || combatEnded)) {
+		ChangeSong(false, partyAttack);
 	}
 
 	if (StateOverrideTime)
