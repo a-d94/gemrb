@@ -1792,8 +1792,9 @@ void Map::DeleteActor(size_t idx)
 {
 	Actor* actor = actors[idx];
 	if (actor) {
-		actor->Stop(); // just in case
 		Game* game = core->GetGame();
+		if (actor->InParty && game->GetPartySize(false) == 1) return;
+		actor->Stop(); // just in case
 		//this makes sure that a PC will be demoted to NPC
 		game->LeaveParty(actor);
 		//this frees up the spot under the feet circle

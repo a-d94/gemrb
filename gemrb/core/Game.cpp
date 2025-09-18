@@ -334,12 +334,14 @@ void Game::ConsolidateParty() const
 
 int Game::LeaveParty(Actor* actor, bool returnCriticalItems)
 {
+	int slot = InParty(actor);
+	if (slot >= 0 && PCs.size() == 1) return -1;
+
 	core->SetEventFlag(EF_PORTRAIT);
 	actor->CreateStats(); //create or update stats for leaving
 	actor->SetBase(IE_EXPLORE, 0);
 
 	SelectActor(actor, false, SELECT_NORMAL);
-	int slot = InParty(actor);
 	if (protagonist == ProtagonistMode::Yes && slot == 0) {
 		core->GetGUIScriptEngine()->RunFunction("GUIWORLD", "DeathWindow");
 	}

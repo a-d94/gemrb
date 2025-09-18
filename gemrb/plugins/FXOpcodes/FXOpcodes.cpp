@@ -6106,10 +6106,15 @@ int fx_imprisonment(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	target->AddPortraitIcon(PI::PRISON);
 	target->SendDiedTrigger();
 	target->Stop();
-	// we need to set the LeavePartyDialogFile here or otherwise can never rejoin
 	if (target->InParty) {
-		GameScript::SetLeavePartyDialogFile(target, nullptr);
-		core->GetGame()->LeaveParty(target);
+		Game* game = core->GetGame();
+		if (game->GetPartySize(false) > 1) {
+			// Restore the joining dialogue before moving a companion out of the party.
+			GameScript::SetLeavePartyDialogFile(target, nullptr);
+			game->LeaveParty(target);
+		} else if (fx->FirstApply) {
+			core->GetGUIScriptEngine()->RunFunction("GUIWORLD", "DeathWindowPlot", false);
+		}
 	}
 	return FX_APPLIED;
 }
