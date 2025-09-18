@@ -408,6 +408,20 @@ void Projectile::Payload(bool reflectAreaSpells)
 		return;
 	}
 
+	// A lock-targeted projectile hits a point, not the caster. Other point
+	// projectiles may still use the caster or an explicit fake actor target.
+	static EffectRef unlock = { "Unlock", -1 };
+	if (!Target && !FakeTarget && effects.HasEffect(unlock)) {
+		if (Scriptable* caster = area->GetScriptableByGlobalID(Caster)) {
+			if (!successSpell.IsEmpty()) core->ApplySpellPoint(successSpell, area, Destination, caster, Level);
+			EffectQueue impact;
+			ProcessEffects(impact, caster, nullptr, true);
+			impact.AddAllEffects(nullptr, Destination);
+		}
+		effects = EffectQueue();
+		return;
+	}
+
 	Actor* target;
 	Scriptable* Owner;
 
