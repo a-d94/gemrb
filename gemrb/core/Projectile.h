@@ -403,6 +403,7 @@ private:
 	//apply spells and effects on the target, only in single travel mode
 	//area effect projectiles call a separate single travel projectile for each affected target
 	void Payload(bool reflectAreaSpells);
+	bool DiscardFailedSequencer() const;
 	//if there is an extension, convert to exploding or wait for trigger
 	ProjectileState EndTravel();
 	void ProcessEffects(EffectQueue& projQueue, Scriptable* owner, Actor* target, bool apply) const;

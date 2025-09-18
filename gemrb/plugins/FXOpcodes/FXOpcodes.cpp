@@ -688,7 +688,7 @@ static EffectDesc effectnames[] = {
 	EffectDesc("SaveVsWandsModifier", fx_save_vs_wands_modifier, EFFECT_SPECIAL_UNDO, -1),
 	EffectDesc("ScreenShake", fx_screenshake, EFFECT_NO_ACTOR, -1),
 	EffectDesc("ScriptingState", fx_scripting_state, 0, -1),
-	EffectDesc("Sequencer:Activate", fx_activate_spell_sequencer, EFFECT_PRESET_TARGET, -1),
+	EffectDesc("Sequencer:Activate", fx_activate_spell_sequencer, EFFECT_PRESET_TARGET | EFFECT_NO_ACTOR, -1),
 	EffectDesc("Sequencer:Create", fx_create_spell_sequencer, EFFECT_TAMING, -1),
 	EffectDesc("Sequencer:Store", fx_store_spell_sequencer, EFFECT_TAMING, -1),
 	EffectDesc("SetAIScript", fx_set_ai_script, 0, -1),
@@ -7305,12 +7305,9 @@ int fx_activate_spell_sequencer(Scriptable* Owner, Actor* target, Effect* fx)
 	if (!actor) {
 		return FX_NOT_APPLIED;
 	}
-	// there is some weird logic here - the sequencers generally call remove spell after to
-	// get rid of it, but because they are 8 characters long they don't get removed from the memorized
-	// book, so they still stick around and come back after rest
-	// so forcing it here, which is probably wrong
-	// FIXME: research what actually happens in IE with this 8 character thing
+	// An attempted activation spends the spell even if no target was reached.
 	actor->spellbook.UnmemorizeSpell(fx->SourceRef, false, 0);
+	if (!target) actor->spellbook.RemoveSpell(fx->SourceRef, false);
 
 	Effect* sequencer = actor->fxqueue.HasEffectWithSource(fx_spell_sequencer_active_ref, fx->Resource);
 	if (!sequencer) {
@@ -7329,16 +7326,19 @@ int fx_activate_spell_sequencer(Scriptable* Owner, Actor* target, Effect* fx)
 				if (Effect* other = peer->fxqueue.HasEffectWithSource(fx_spell_sequencer_active_ref, fx->Resource)) {
 					other->TimingMode = FX_DURATION_JUST_EXPIRED;
 					peer->spellbook.UnmemorizeSpell(fx->SourceRef, false, 0);
+					if (!target) peer->spellbook.RemoveSpell(fx->SourceRef, false);
 				}
 			}
 		}
 	}
 
 	// Consume the store before dispatch, which may apply more effects to the caster.
+	sequencer->TimingMode = FX_DURATION_JUST_EXPIRED;
+	if (!target) return FX_NOT_APPLIED;
+
 	const std::array<ResRef, 4> spells { sequencer->Resource, sequencer->Resource2, sequencer->Resource3, sequencer->Resource4 };
 	const int casterLevel = fx->CasterLevel;
 	const int projectileSpeed = core->GetDictionary().Get("Consistent sequencer projectile speed", 0) ? 30 : -1;
-	sequencer->TimingMode = FX_DURATION_JUST_EXPIRED;
 	for (const auto& spell : spells) {
 		Owner->DirectlyCastSpell(target, spell, casterLevel, false, false, projectileSpeed);
 	}

@@ -32,6 +32,7 @@ constexpr uint8_t PALSIZE = 32;
 static const ieByte SixteenToFive2[MAX_ORIENT] = { 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1 };
 
 static ProjectileServer* server = nullptr;
+static EffectRef sequencerActivation = { "Sequencer:Activate", -1 };
 
 Projectile::Projectile() noexcept
 {
@@ -348,6 +349,7 @@ Projectile::TargetImmunity Projectile::ResolveTargetImmunity()
 
 	const int result = effects.CheckImmunity(target, OriginalTarget == Target, decrementSpellLevel);
 	if (result == 0) return TargetImmunity::Blocked;
+	if (result < 0 && effects.HasEffect(sequencerActivation)) return TargetImmunity::Blocked;
 	if (result > 0) return TargetImmunity::Accepted;
 
 	const Actor* caster = area->GetActorByGlobalID(Caster);
@@ -386,6 +388,21 @@ bool Projectile::FailedIDS(const Actor* target) const
 	return fail;
 }
 
+bool Projectile::DiscardFailedSequencer() const
+{
+	const Effect* activation = effects.HasEffect(sequencerActivation);
+	if (!activation) return false;
+
+	Actor* caster = area->GetActorByGlobalID(Caster);
+	if (!caster) caster = core->GetGame()->GetActorByGlobalID(Caster);
+	if (caster) {
+		auto rejected = std::make_unique<Effect>(*activation);
+		rejected->Target = FX_TARGET_PRESET;
+		core->ApplyEffect(std::move(rejected), nullptr, caster);
+	}
+	return true;
+}
+
 void Projectile::Payload(bool reflectAreaSpells)
 {
 	if (Shake) {
@@ -421,6 +438,10 @@ void Projectile::Payload(bool reflectAreaSpells)
 		effects = EffectQueue();
 		return;
 	}
+	if (!Target && !FakeTarget && DiscardFailedSequencer()) {
+		effects = EffectQueue();
+		return;
+	}
 
 	Actor* target;
 	Scriptable* Owner;
@@ -432,7 +453,7 @@ void Projectile::Payload(bool reflectAreaSpells)
 			if (caster != target || effects.HasHostileEffects()) {
 				const int result = effects.CheckImmunity(target);
 				if (result <= 0) {
-					target = result < 0 ? caster : nullptr;
+					target = result < 0 && !effects.HasEffect(sequencerActivation) ? caster : nullptr;
 					if (target) Target = target->GetGlobalID();
 				}
 			}
@@ -451,6 +472,7 @@ void Projectile::Payload(bool reflectAreaSpells)
 	}
 
 	if (!target) {
+		DiscardFailedSequencer();
 		effects = EffectQueue();
 		return;
 	}
@@ -462,6 +484,7 @@ void Projectile::Payload(bool reflectAreaSpells)
 	}
 	// apply this spell on target when the projectile fails
 	if (FailedIDS(target) && !target->TouchAttack(this)) {
+		DiscardFailedSequencer();
 		if (!failureSpell.IsEmpty()) {
 			if (Target) {
 				core->ApplySpell(failureSpell, target, Owner, Level);
@@ -558,6 +581,7 @@ ProjectileState Projectile::GetNextTravelState()
 	if (Target) {
 		const Actor* target = area->GetActorByGlobalID(Target);
 		if (!target) {
+			DiscardFailedSequencer();
 			return ProjectileState::EXPIRED;
 		}
 	}
@@ -572,6 +596,7 @@ ProjectileState Projectile::GetNextTravelState()
 	if (reflectAreaSpells && state == ProjectileState::TRAVELLING) {
 		switch (ResolveTargetImmunity()) {
 			case TargetImmunity::Blocked:
+				DiscardFailedSequencer();
 				effects = EffectQueue();
 				return ProjectileState::EXPIRED;
 			case TargetImmunity::Reflected:
@@ -867,6 +892,7 @@ void Projectile::SetTarget(ieDword tar, ieDword originalTarget, bool fake)
 	}
 
 	if (!target) {
+		DiscardFailedSequencer();
 		state = ProjectileState::EXPIRED;
 		return;
 	}
