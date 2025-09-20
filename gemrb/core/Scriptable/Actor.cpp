@@ -317,6 +317,7 @@ static EffectRef fx_enchantment_vs_creature_type_ref = { "EnchantmentVsCreatureT
 static EffectRef fx_enchantment_bonus_ref = { "EnchantmentBonus", -1 };
 static EffectRef fx_save_vs_school_bonus_ref = { "SaveVsSchoolModifier", -1 };
 static EffectRef fx_set_diseased_state_ref = { "State:Diseased", -1 };
+static EffectRef fx_avatarremoval_ref = { "AvatarRemovalModifier", -1 };
 
 //used by iwd2
 static const ResRef CripplingStrikeRef = "cripstr";
@@ -5492,28 +5493,26 @@ bool Actor::CheckOnDeath()
 		j += j;
 	}
 
-	if (disintegrated) return true;
-
-	// party actors are never removed
-	// FIXME: even when chunking? Consider changing and adding fx_replace_creature-like handling
-	if (Persistent()) {
-		// hide the corpse artificially
-		SetBase(IE_AVATARREMOVAL, 1);
-		return ret;
-	}
-
 	ieDword time = core->GetGame()->GameTime;
 	if (!pstflags && Modified[IE_MC_FLAGS]&MC_REMOVE_CORPSE) {
 		RemovalTime = time;
 		return true;
 	}
 	if (Modified[IE_MC_FLAGS]&MC_KEEP_CORPSE) return ret;
-	RemovalTime = time + core->Time.day_size; // keep corpse around for a day
 
-	//if chunked death, then return true
-	if (LastDamageType & DAMAGE_CHUNKING) {
-		RemovalTime = time;
-		return true;
+	// if chunked death, we want to hide the corpse. Don't cleanup as delayed replace effects might be needed (c6bodhi/spin809)
+	// party members should also leave
+	if (LastDamageType & DAMAGE_CHUNKING || disintegrated) {
+		Effect* fx = EffectQueue::CreateEffect(fx_avatarremoval_ref, 0, 1, FX_DURATION_INSTANT_PERMANENT_AFTER_BONUSES);
+		core->ApplyEffect(fx, this, this);
+		if (InParty && core->GetGame()->GetPartySize(false) > 1) {
+			GameScript::SetLeavePartyDialogFile(this, NULL);
+			core->GetGame()->LeaveParty(this);
+		}
+	}
+
+	if (!Persistent()) { // never clean up pcs
+		RemovalTime = time + core->Time.day_size; // keep corpse around for a day
 	}
 	return ret;
 }
