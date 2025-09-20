@@ -5696,12 +5696,15 @@ bool Actor::ProcessKillXP(const Actor* killerActor, bool grantXP)
 		grantXP = true;
 	}
 
-	// friendly party summons' kills also grant xp
-	if (killerActor->Modified[IE_SEX] == SEX_SUMMON && killerActor->Modified[IE_EA] == EA_CONTROLLED) {
-		grantXP = true;
-	} else if (killerActor->Modified[IE_EA] == EA_FAMILIAR) {
-		// familiar's kills also grant xp
-		grantXP = true;
+	if (!grantXP) {
+		// Either a tagged summon or a controlled ally can earn its party kill XP.
+		const auto allegiance = killerActor->GetStat(IE_EA);
+		if (core->GetDictionary().Get("Summons keep their original sex", 0)) {
+			grantXP = allegiance >= EA_PC && allegiance <= EA_CONTROLLED;
+		} else {
+			grantXP = allegiance == EA_FAMILIAR ||
+				  (allegiance == EA_CONTROLLED && killerActor->GetStat(IE_SEX) == SEX_SUMMON);
+		}
 	}
 	if (!grantXP) return false;
 

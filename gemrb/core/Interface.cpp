@@ -1709,6 +1709,7 @@ Actor* Interface::SummonCreature(const ResRef& resource, const ResRef& animRes, 
 	}
 
 	summoner = Scriptable::As<Actor>(Owner);
+	const bool markSummons = sexmod && !GetDictionary().Get("Summons keep their original sex", 0);
 
 	while (cnt--) {
 		Actor* tmp = gamedata->GetCreature(resource);
@@ -1733,20 +1734,21 @@ Actor* Interface::SummonCreature(const ResRef& resource, const ResRef& animRes, 
 		}
 
 		// mark the summon, but only if they don't have a special sex already
-		if (sexmod && tmp->BaseStats[IE_SEX] < SEX_EXTRA && tmp->BaseStats[IE_SEX] != SEX_ILLUSION) {
+		if (markSummons && tmp->BaseStats[IE_SEX] < SEX_EXTRA && tmp->BaseStats[IE_SEX] != SEX_ILLUSION) {
 			tmp->SetBase(IE_SEX, SEX_SUMMON);
 		}
 
 		// only allow up to the summoning limit of new summoned creatures
 		// the summoned creatures have a special IE_SEX
 		// but also only limit the party, so spore colonies can reproduce more
-		ieDword sex = tmp->GetStat(IE_SEX);
-		int limit = gamedata->GetSummoningLimit(sex);
-		if (limit && sexmod && map->CountSummons(flag, sex) >= limit && summoner && summoner->InParty) {
-			//summoning limit reached
-			displaymsg->DisplayConstantString(HCStrings::SummoningLimit, GUIColors::WHITE);
-			delete tmp;
-			break;
+		const ieDword sex = tmp->GetStat(IE_SEX);
+		if (sexmod && summoner && summoner->InParty) {
+			const int limit = gamedata->GetSummoningLimit(sex);
+			if (limit && map->CountSummons(flag, sex) >= limit) {
+				displaymsg->DisplayConstantString(HCStrings::SummoningLimit, GUIColors::WHITE);
+				delete tmp;
+				break;
+			}
 		}
 
 		ab = tmp;
