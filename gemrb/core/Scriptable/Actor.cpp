@@ -5899,7 +5899,8 @@ bool Actor::CheckOnDeath()
 
 	// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up
 	Game* game = core->GetGame();
-	bool disintegrated = LastDamageType & DAMAGE_DISINTEGRATE;
+	const bool disintegrated = LastDamageType & DAMAGE_DISINTEGRATE;
+	const bool destroyedBody = disintegrated || (LastDamageType & DAMAGE_CHUNKING);
 	if (InternalFlags & IF_JUSTDIED && !(InternalFlags & IF_DUMPED)) {
 		// items seem to be dropped at the moment of death in the original but this
 		// can't go in Die() because that is called from effects and dropping items
@@ -5910,7 +5911,8 @@ bool Actor::CheckOnDeath()
 			inventory.DestroyItem("", IE_INV_ITEM_DESTRUCTIBLE, 0);
 		}
 		// drop everything remaining, but ignore TNO, as he needs to keep his gear
-		if (game->protagonist != ProtagonistMode::No || GetScriptName() != game->GetPC(0, false)->GetScriptName()) {
+		const Actor* protagonist = game->GetPC(0, false);
+		if (game->protagonist != ProtagonistMode::No || !protagonist || GetScriptName() != protagonist->GetScriptName()) {
 			DropItem("", 0);
 		}
 		InternalFlags |= IF_DUMPED;
@@ -5921,8 +5923,8 @@ bool Actor::CheckOnDeath()
 	if (InternalFlags & IF_JUSTDIED || CurrentAction || GetNextAction() || GetStance() == IE_ANI_DIE) return false;
 	if (!died) return false;
 	if (dead) {
-		// Delayed cleanup of chunked actors, see below.
-		return (LastDamageType & DAMAGE_CHUNKING) && Timers.removalTime < game->GameTime;
+		// An unset removal timer means the corpse was explicitly kept.
+		return destroyedBody && !Persistent() && Timers.removalTime && Timers.removalTime < game->GameTime;
 	}
 	// don't destroy actors currently in a dialog
 	const GameControl* gc = core->GetGameControl();
@@ -5994,29 +5996,35 @@ bool Actor::CheckOnDeath()
 		j += j;
 	}
 
-	if (disintegrated || cleanup) return true;
+	if (cleanup) return true;
 
-	// party actors are never removed
-	// FIXME: even when chunking? Consider changing and adding fx_replace_creature-like handling
+	const auto flags = Modified[IE_MC_FLAGS];
+	if (destroyedBody && !(flags & MC_KEEP_CORPSE)) {
+		SetBase(IE_AVATARREMOVAL, 1);
+		if (InParty && game->GetPartySize(false) > 1) {
+			GameScript::SetLeavePartyDialogFile(this, nullptr);
+			const int slot = game->LeaveParty(this);
+			game->DelNPC(slot);
+			SetPersistent(-1);
+		}
+	}
+
 	if (Persistent()) {
 		// hide the corpse artificially
 		deadArea = AreaName;
 		return false;
 	}
 
-	ieDword time = core->GetGame()->GameTime;
-	if (!pstflags && Modified[IE_MC_FLAGS] & MC_REMOVE_CORPSE) {
+	const ieDword time = game->GameTime;
+	if (!pstflags && (flags & MC_REMOVE_CORPSE)) {
 		Timers.removalTime = time;
 		return true;
 	}
-	if (Modified[IE_MC_FLAGS] & MC_KEEP_CORPSE) return false;
-	Timers.removalTime = time + core->Time.day_size; // keep corpse around for a day
+	if (flags & MC_KEEP_CORPSE) return false;
 
-	// if chunked death, don't return true either, so delayed effects and scripts have more time
-	// bg2 ar0809 bodhi needs this if the pool is cleansed; her replacement to bat form uses a 1s delay
-	if (LastDamageType & DAMAGE_CHUNKING) {
-		Timers.removalTime = time + 2 * core->Time.defaultTicksPerSec;
-	}
+	// Keep a hidden actor around for delayed effects, e.g. Bodhi's bat replacement.
+	const bool shortGrace = destroyedBody && !core->GetDictionary().Get("Extended destroyed corpse cleanup grace", 0);
+	Timers.removalTime = time + (shortGrace ? 2 * core->Time.defaultTicksPerSec : core->Time.day_size);
 	return false;
 }
 
