@@ -1222,7 +1222,7 @@ bool GameControl::OnMouseOver(const MouseEvent& /*me*/)
 	Point gameMousePos = GameMousePos();
 	// let us target party members even if they are invisible
 	newActor = area->GetActor(gameMousePos, GA_NO_DEAD|GA_NO_UNSCHEDULED);
-	if (newActor && newActor->Modified[IE_EA] >= EA_CONTROLLED) {
+	if (newActor && newActor->Modified[IE_EA] > EA_CONTROLLED) {
 		if (!newActor->ValidTarget(target_types) || !area->IsVisible(gameMousePos)) {
 			newActor = nullptr;
 		}
