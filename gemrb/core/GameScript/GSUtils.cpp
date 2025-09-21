@@ -1172,6 +1172,12 @@ void BeginDialog(Scriptable* Sender, const Holder<Action> parameters, int Flags)
 			swap = true;
 		else if (speaker != protagonist && target->InParty)
 			swap = true;
+		else if (speaker != target && !speaker->InParty && !(Flags & BD_PLAYER_INITIATED) &&
+			 target->GetStat(IE_EA) <= EA_CONTROLLABLE &&
+			 core->GetDictionary().Get("Controlled clones can answer scripted dialogue", 0)) {
+			const auto puppetType = target->GetStat(IE_PUPPETMASTERTYPE);
+			swap = puppetType == 2 || puppetType == 3; // projected image or simulacrum
+		}
 		//CHECKDIST works only for mobile scriptables
 		if (Flags & BD_CHECKDIST) {
 			//DialogueRange is set in IWD
