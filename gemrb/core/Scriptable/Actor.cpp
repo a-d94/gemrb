@@ -7692,7 +7692,8 @@ void Actor::FinishAttack()
 	bool critical = criticalroll >= attackRollDiceSides;
 	bool success = critical;
 	int defense = target->GetDefense(damagetype, wi.wflags, this);
-	int rollMod = ReverseToHit ? defense : tohit;
+	const int rollMod = ReverseToHit ? defense : tohit;
+	const int opposingValue = ReverseToHit ? tohit : defense;
 	if (!critical) {
 		// autohit immobile enemies (true for atleast stun, sleep, timestop)
 		if (target->Immobile() || (target->GetStat(IE_STATE_ID) & STATE_SLEEP)) {
@@ -7700,7 +7701,7 @@ void Actor::FinishAttack()
 		} else if (roll == 1) {
 			success = false;
 		} else {
-			success = (roll + rollMod) > (ReverseToHit ? tohit : defense);
+			success = roll + rollMod > opposingValue;
 		}
 	}
 
@@ -7727,7 +7728,10 @@ void Actor::FinishAttack()
 		} else {
 			hitMiss = core->GetString(HCStrings::Miss);
 		}
-		String rollLog = fmt::format(u"{} {} {} {} = {} : {}", leftRight, roll, (rollMod >= 0) ? u"+" : u"-", std::abs(rollMod), roll + rollMod, hitMiss);
+		const auto sign = rollMod >= 0 ? u"+" : u"-";
+		String rollLog = core->GetDictionary().Get("Extra combat feedback", 0)
+					 ? fmt::format(u"{} {} {} {} = {} vs {} : {}", leftRight, roll, sign, std::abs(rollMod), roll + rollMod, opposingValue, hitMiss)
+					 : fmt::format(u"{} {} {} {} = {} : {}", leftRight, roll, sign, std::abs(rollMod), roll + rollMod, hitMiss);
 		displaymsg->DisplayStringName(std::move(rollLog), GUIColors::WHITE, this);
 	}
 
