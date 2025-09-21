@@ -6513,9 +6513,13 @@ int fx_dispel_secondary_type_one(Scriptable* /*Owner*/, Actor* target, Effect* f
 //0xe7 Timestop
 int fx_timestop(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
-	// halve the duration :(
-	ieDword adjDuration = (fx->Duration - core->GetGame()->GameTime) / 2 + core->GetGame()->GameTime;
-	core->GetGame()->TimeStop(target, adjDuration);
+	Game* game = core->GetGame();
+	ieDword end = fx->Duration;
+	if (!core->GetDictionary().Get("Use full Time Stop effect duration", 0)) {
+		// The original engines halve this duration; the BG2 Fixpack compensates in spell data.
+		end = game->GameTime + (end - game->GameTime) / 2;
+	}
+	game->TimeStop(target, end);
 	return FX_NOT_APPLIED;
 }
 
