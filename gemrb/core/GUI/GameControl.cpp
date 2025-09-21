@@ -76,6 +76,7 @@ public:
 };
 
 static const ResRef TestSpell = "SPWI207";
+static constexpr int wizardEyeClass = 0xd2; // WIZARDEYE in BG2 class.ids
 
 uint32_t GameControl::DebugFlags = 0;
 uint8_t GameControl::DebugPropVal = 0;
@@ -1337,7 +1338,15 @@ bool GameControl::OnMouseOver(const MouseEvent& /*me*/)
 	// let us target party members even if they are invisible
 	lastActor = area->GetActor(gameMousePos, GA_NO_DEAD | GA_NO_UNSCHEDULED);
 	if (lastActor && lastActor->Modified[IE_EA] >= EA_CONTROLLED) {
-		if (!lastActor->ValidTarget(targetTypes) || !area->IsVisible(gameMousePos)) {
+		auto hoverFlags = targetTypes;
+		if (targetMode == TargetMode::None && lastActor->GetStat(IE_EA) == EA_CONTROLLED) {
+			const auto& gameType = core->config.GameType;
+			const bool wizardEye = (gameType == "bg2" || gameType == "bg2ee") && lastActor->GetStat(IE_CLASS) == wizardEyeClass;
+			if (wizardEye || core->GetDictionary().Get("Select invisible controlled creatures", 0)) {
+				hoverFlags &= ~GA_NO_HIDDEN;
+			}
+		}
+		if (!lastActor->ValidTarget(hoverFlags) || !area->IsVisible(gameMousePos)) {
 			lastActor = nullptr;
 		}
 	}
@@ -1816,7 +1825,6 @@ void GameControl::TryToAttack(Actor* source, const Actor* tgt) const
 {
 	if (source->GetStat(IE_SEX) == SEX_ILLUSION) {
 		const auto& gameType = core->config.GameType;
-		constexpr int wizardEyeClass = 0xd2; // WIZARDEYE in BG2 class.ids
 		if ((gameType != "bg2" && gameType != "bg2ee") ||
 		    !core->GetDictionary().Get("BG2 illusions can attack", 0) ||
 		    source->GetStat(IE_CLASS) == wizardEyeClass) return;
