@@ -2797,7 +2797,7 @@ void Actor::RefreshEffects(bool first, const stats_t& previous)
 		AC.SetGenericBonus(AC.GetGenericBonus()-4);
 		// this is getting set by bg2fixpack as a separate effect. that behaviour is likely problematic as it won't get removed by the cure invisibility states
 		// the real fix is just to move those files out, but it will result in warnings
-		if (!core->ModDetected(MD_FIXPACK_IMPROVED_INVIS)) {
+		if (!Setting::Compat::BG2FixpackInstalled()) {
 			for (auto stat : savingThrows) {
 				Modified[stat] -= 4;
 			}

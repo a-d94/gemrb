@@ -640,7 +640,6 @@ public:
 	bool StupidityDetector(const char* Pt) const;
 	bool InDebugMode(int mode) const { return config.debugMode & mode; };
 	void SetDebugMode(int mode) { config.debugMode = mode; };
-	bool ModDetected(int mods) const { return config.modDetection & mods; };
 	/*handles the load screen*/
 	void LoadProgress(int percent);
 
@@ -879,6 +878,9 @@ namespace Setting {
 		const Setting MoveSummons = {"Move summons between areas", 0};
 		const Setting HighlightContainersOnTab = {"Highlight containers on tab", 0};
 		const Setting NoAuraTaintOutsideOfCombat = {"No aura taint outside of combat", 0};
+	}
+	namespace Compat {
+		const Setting BG2FixpackInstalled = {"bg2fixpack", 0}; // don't fix things bg2 fixpack fixes
 	}
 };
 

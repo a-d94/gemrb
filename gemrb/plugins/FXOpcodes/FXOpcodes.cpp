@@ -6303,7 +6303,13 @@ int fx_dispel_secondary_type_one (Scriptable* /*Owner*/, Actor* target, Effect* 
 int fx_timestop (Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
 	// print("fx_timestop(%2d)", fx->Opcode);
-	core->GetGame()->TimeStop(target, fx->Duration);
+	ieDword duration = fx->Duration;
+	if (Setting::Compat::BG2FixpackInstalled()) {
+		// original engine bug - timestop lasts half the specified duration (fixpack doubles it to compensate)
+		ieDword GameTime = core->GetGame()->GameTime;
+		duration = GameTime+(fx->Duration-GameTime)/2;
+	}
+	core->GetGame()->TimeStop(target, duration);
 	return FX_NOT_APPLIED;
 }
 
