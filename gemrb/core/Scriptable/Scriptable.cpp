@@ -20,6 +20,7 @@
 #include "Scriptable/Scriptable.h"
 
 #include "Interface.h"
+#include "ie_stats.h"
 #include "strrefs.h"
 #include "voodooconst.h"
 
@@ -1535,7 +1536,7 @@ bool Scriptable::AuraPolluted()
 		if (core->HasFeedback(FT_STATES)) displaymsg->DisplayConstantStringName(HCStrings::AuraCleansed, GUIColors::WHITE, this);
 		return false;
 	}
-	if (Setting::Gameplay::NoAuraTaintOutsideOfCombat() && !core->GetGame()->CombatCounter && actor->IsPartyMember()) {
+	if (Setting::Gameplay::NoAuraTaintOutsideOfCombat() && !core->GetGame()->CombatCounter && actor->GetStat(IE_EA)<=EA_CONTROLLED) {
 		return false;
 	}
 
