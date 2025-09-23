@@ -6074,6 +6074,20 @@ int fx_leveldrain_modifier (Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		x = mod * 4;
 	}
 	STAT_ADD(IE_LEVELDRAIN, mod);
+	// FIXME: most level up logic occurs in guiscripts so just subtracting the level isn't enough
+	// this currently just removes clabs
+	if (!core->HasFeature(GFFlags::RULES_3ED)) { // classes/levels handled differently there
+		if (target->IsDualClassed()) {
+			ieDword levelStat = target->GetLevelIdInClass(target->GetActiveClass());
+			STAT_SUB_PCF(levelStat, mod);
+		} else if (target->IsMultiClassed()) {
+			STAT_SUB_PCF(IE_LEVEL, mod);
+			STAT_SUB_PCF(IE_LEVEL2, mod);
+			if (target->GetStat(IE_LEVEL3)) STAT_SUB(IE_LEVEL3, mod);
+		} else {
+			STAT_SUB_PCF(IE_LEVEL, mod);
+		}
+	}
 	STAT_SUB(IE_MAXHITPOINTS, x);
 	HandleBonus(target, IE_SAVEVSDEATH, -mod, 0);
 	HandleBonus(target, IE_SAVEVSWANDS, -mod, 0);

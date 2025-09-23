@@ -368,7 +368,7 @@ def GetClassTitles (pc,LevelDiff):
 			Class = GUICommon.GetClassRowName (Dual[2], "index")
 			ClassTitle = CommonTables.Classes.GetValue (Class, "CAP_REF", GTV_REF)
 		GemRB.SetToken ("CLASS", ClassTitle)
-		GemRB.SetToken ("LEVEL", str (Levels[0]-LevelDrain))
+		GemRB.SetToken ("LEVEL", str (Levels[0]))
 		XP2 = GemRB.GetPlayerStat (pc, IE_XP)
 		GemRB.SetToken ("EXPERIENCE", str (XP2) )
 		if LevelDrain:
@@ -411,7 +411,7 @@ def GetClassTitles (pc,LevelDiff):
 	else: # single classed
 		print("\tSingle classed")
 		Level = GemRB.GetPlayerStat (pc, IE_LEVEL) + LevelDiff[0]
-		GemRB.SetToken ("LEVEL", str (Level-LevelDrain))
+		GemRB.SetToken ("LEVEL", str (Level))
 		GemRB.SetToken ("EXPERIENCE", str (XP) )
 		if LevelDrain:
 			stats.append ( (19720,1,'c') )

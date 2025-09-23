@@ -996,8 +996,10 @@ static void pcf_level (Actor *actor, ieDword oldValue, ieDword newValue, ieDword
 	actor->SetBase(IE_CLASSLEVELSUM,sum);
 	// FIXME: this breaks things in the middle of Inventory::AddSlotEffects
 	actor->SetupFist();
-	if (newValue!=oldValue) {
+	if (newValue>oldValue) {
 		actor->ApplyKit(false, baseClass, newValue-oldValue, true);
+	} else if (newValue<oldValue) {
+		actor->ApplyKit(true, baseClass, oldValue-newValue, true);
 	}
 	actor->GotLUFeedback = false;
 	if (third && actor->PCStats) {

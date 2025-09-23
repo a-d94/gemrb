@@ -526,8 +526,6 @@ private:
 	void CreateDerivedStatsBG();
 	/* Set up all the missing stats on load time, or after level up */
 	void CreateDerivedStatsIWD2();
-	/* returns the stat index that stores the level for classid */
-	ieDword GetLevelIdInClass (const ieDword classid) const;
 	/* returns the stat index that stores the level for ISCLASS */
 	ieDword GetClassLevelId (const ieDword isclass) const;
 	/* Gets the given ISCLASS level */
@@ -1018,6 +1016,8 @@ public:
 	bool InvalidSpellTarget(int spellnum, Actor *caster, int range) const;
 	/* function to get a class level used by scripting */
 	ieDword GetLevelInClass(ieDword classid) const;
+	/* returns the stat index that stores the level for classid */
+	ieDword GetLevelIdInClass (const ieDword classid) const;
 	/* computes the actor's classmask (iwd2) */
 	int GetClassMask() const;
 	/* computes the actor's usable books (iwd2) */
