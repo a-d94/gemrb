@@ -589,6 +589,8 @@ private:
 	void CreateDerivedStatsIWD2();
 	ieDword GetLevelIdInClass(ieDword classid) const;
 	ieDword GetClassLevelId(ieDword isClass) const;
+	void UpdateLevelDrainClabs();
+	int appliedClassLevelDrain = 0;
 	/* Returns true if the dual class is backwards */
 	bool IsDualSwap() const;
 	int GetNonProficiencyPenalty(int stars) const;

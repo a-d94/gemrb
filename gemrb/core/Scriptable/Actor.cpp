@@ -623,6 +623,36 @@ static void ApplyClab_internal(Actor* actor, const ResRef& clab, int level, bool
 	}
 }
 
+// A resource granted at a lower level remains available even if the same
+// resource also appears in a drained column.
+static void UpdateDrainedClab(Actor* actor, const ResRef& clab, int oldLevel, int newLevel)
+{
+	if (!clab || IsStar(clab) || oldLevel == newLevel) return;
+	AutoTable table = gamedata->LoadTable(clab);
+	if (!table) return;
+
+	const bool remove = newLevel < oldLevel;
+	const auto lower = static_cast<TableMgr::index_t>(std::min(oldLevel, newLevel));
+	const auto upper = static_cast<TableMgr::index_t>(std::max(oldLevel, newLevel));
+	std::set<ieVariable> grants;
+	for (TableMgr::index_t row = 0; row < table->GetRowCount(); ++row) {
+		const auto end = std::min(lower, table->GetColumnCount(row));
+		for (TableMgr::index_t col = 0; col < end; ++col) {
+			const ieVariable entry = table->QueryField(row, col);
+			if (entry.BeginsWith("AP_") || entry.BeginsWith("GA_")) grants.insert(entry);
+		}
+	}
+	for (TableMgr::index_t row = 0; row < table->GetRowCount(); ++row) {
+		const auto end = std::min(upper, table->GetColumnCount(row));
+		for (auto col = lower; col < end; ++col) {
+			const ieVariable entry = table->QueryField(row, col);
+			if ((entry.BeginsWith("AP_") || entry.BeginsWith("GA_")) && grants.insert(entry).second) {
+				ApplyClabEntry(actor, entry, remove);
+			}
+		}
+	}
+}
+
 #define BG2_KITMASK      0xffffc000
 #define KIT_BASECLASS    0x4000
 #define KIT_SWASHBUCKLER KIT_BASECLASS + 12
@@ -2821,6 +2851,11 @@ void Actor::RefreshEffects(bool first, const stats_t& previous)
 
 	//move this further down if needed
 	PrevStats = nullptr;
+	const bool classDrain = !third && (Modified[IE_LEVELDRAIN] || previous[IE_LEVELDRAIN] || appliedClassLevelDrain) &&
+				core->GetDictionary().Get("Level drain suppresses class abilities", 0);
+	if (classDrain) {
+		UpdateLevelDrainClabs();
+	}
 
 	for (auto& trigger : triggers) {
 		trigger.flags |= TEF_PROCESSED_EFFECTS;
@@ -2911,6 +2946,8 @@ void Actor::RefreshEffects(bool first, const stats_t& previous)
 	}
 
 	for (int i = 0; i < MAX_STATS; ++i) {
+		// Temporary class changes were handled above, not as genuine level-ups.
+		if (classDrain && (i == IE_LEVEL || i == IE_LEVEL2 || i == IE_LEVEL3)) continue;
 		if (first || Modified[i] != previous[i]) {
 			PostChangeFunctionType f = post_change_functions[i];
 			if (f) {
@@ -5322,20 +5359,27 @@ static int GetIWD2BoonBonus(const Actor* act)
 ieDword Actor::GetBaseCasterLevel(int spelltype, int flags) const
 {
 	int level = 0;
+	const bool drained = !third && Modified[IE_LEVELDRAIN] &&
+			     core->GetDictionary().Get("Level drain suppresses class abilities", 0);
+	const auto casterLevel = [&](ieDword isClass) {
+		const auto slot = GetClassLevelId(isClass);
+		if (!slot) return stat_t(0);
+		return drained ? Modified[slot] : BaseStats[slot];
+	};
 
 	switch (spelltype) {
 		case IE_SPL_PRIEST:
-			level = GetClericLevel();
-			if (!level) level = GetDruidLevel();
-			if (!level) level = GetPaladinLevel();
+			level = casterLevel(ISCLERIC);
+			if (!level) level = casterLevel(ISDRUID);
+			if (!level) level = casterLevel(ISPALADIN);
 			// for cleric/rangers, we can't tell from which class a spell is, unless unique, so we ignore the distinction
-			if (!level) level = GetRangerLevel();
-			if (!level) level = GetShamanLevel();
+			if (!level) level = casterLevel(ISRANGER);
+			if (!level) level = casterLevel(ISSHAMAN);
 			break;
 		case IE_SPL_WIZARD:
-			level = GetMageLevel();
-			if (!level) level = GetSorcererLevel();
-			if (!level) level = GetBardLevel();
+			level = casterLevel(ISMAGE);
+			if (!level) level = casterLevel(ISSORCERER);
+			if (!level) level = casterLevel(ISBARD);
 			break;
 		default:
 			// checking if anyone uses the psion, item and song types
@@ -5348,6 +5392,55 @@ ieDword Actor::GetBaseCasterLevel(int spelltype, int flags) const
 	if (!level && !flags) level = GetXPLevel(true);
 
 	return level;
+}
+
+void Actor::UpdateLevelDrainClabs()
+{
+	const int drain = static_cast<int>(Modified[IE_LEVELDRAIN]);
+	const ieDword dualSlot = IsDualClassed() ? (IsDualSwap() ? IE_LEVEL2 : IE_LEVEL) : 0;
+	const auto adjustLevel = [&](ieDword slot) {
+		if (!BaseStats[slot]) return;
+		const auto level = Clamp(int64_t(BaseStats[slot]) - drain, int64_t(1), int64_t(MAX_LEVEL));
+		SetStat(slot, static_cast<stat_t>(level), 0);
+	};
+	if (dualSlot) {
+		adjustLevel(dualSlot);
+	} else {
+		adjustLevel(IE_LEVEL);
+		if (IsMultiClassed()) {
+			adjustLevel(IE_LEVEL2);
+			adjustLevel(IE_LEVEL3);
+		}
+	}
+
+	const int current = std::max(0, drain);
+	const int previous = appliedClassLevelDrain;
+	if (previous == current || !HasPlayerClass()) return;
+	appliedClassLevelDrain = current;
+
+	ResRef kitClab;
+	ieDword kitClass = 0;
+	if (const auto row = GetKitIndex(GetStat(IE_KIT), 0)) {
+		kitClab = GetClab(row, kitClass);
+	}
+	const auto update = [&](ieDword cls, ieDword slot) {
+		if (!slot) return;
+		const int base = BaseStats[slot];
+		if (!base) return;
+		const ResRef& clab = cls == kitClass && !IsKitInactive() ? kitClab : class2kits[cls].clab;
+		UpdateDrainedClab(this, clab, std::max(1, base - previous), std::max(1, base - current));
+	};
+
+	const auto cls = BaseStats[IE_CLASS];
+	if (!multiclass) {
+		update(cls, IE_LEVEL);
+	} else {
+		for (ieDword c = 1, mask = 1; c < ieDword(classcount) && mask <= multiclass; ++c, mask <<= 1) {
+			if (!(multiclass & mask)) continue;
+			const auto slot = GetLevelIdInClass(c);
+			if (!dualSlot || dualSlot == slot) update(c, slot);
+		}
+	}
 }
 
 int Actor::GetWildMod(int level)
