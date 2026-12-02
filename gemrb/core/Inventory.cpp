@@ -959,7 +959,7 @@ bool Inventory::EquipItem(ieDword slot)
 			}
 			break;
 		case SLOT_EFFECT_LEFT:
-			if (TwoHandedEquipped()) {
+			if (core->GetDictionary().Get("Two-handed quickslots with offhand equipped", 0) && TwoHandedEquipped()) {
 				effect = 0;
 				break;
 			}
@@ -1345,9 +1345,10 @@ bool Inventory::SetEquippedSlot(ieWordSigned slotcode, ieWord header, bool noFX)
 			}
 		}
 	}
-	const int oldShieldSlot = GetShieldSlot();
-	if (oldShieldSlot >= 0 && !IsSlotEmpty(oldShieldSlot)) {
-		RemoveSlotEffects(oldShieldSlot);
+	const bool mixedQuickslots = core->GetDictionary().Get("Two-handed quickslots with offhand equipped", 0);
+	if (mixedQuickslots) {
+		const int shieldSlot = GetShieldSlot();
+		if (shieldSlot >= 0 && !IsSlotEmpty(shieldSlot)) RemoveSlotEffects(shieldSlot);
 	}
 
 	if (slotcode == IW_NO_EQUIPPED || IsSlotEmpty(newslot)) {
@@ -1358,10 +1359,10 @@ bool Inventory::SetEquippedSlot(ieWordSigned slotcode, ieWord header, bool noFX)
 		Equipped = slotcode;
 	}
 
-	UpdateShieldAnimation(nullptr);
-	const int shieldSlot = GetShieldSlot();
-	if (!noFX && shieldSlot >= 0 && !TwoHandedEquipped()) {
-		EquipItem(shieldSlot);
+	if (mixedQuickslots) {
+		UpdateShieldAnimation(nullptr);
+		const int shieldSlot = GetShieldSlot();
+		if (!noFX && shieldSlot >= 0 && !TwoHandedEquipped()) EquipItem(shieldSlot);
 	}
 
 	if (Equipped == IW_NO_EQUIPPED) {
@@ -1580,7 +1581,7 @@ bool Inventory::MagicSlotEquipped() const
 //This will return the actual weapon, I mean the bow in the case of bow+arrow combination
 CREItem* Inventory::GetUsedWeapon(bool leftorright, int& slot) const
 {
-	if (leftorright && TwoHandedEquipped()) return nullptr;
+	if (leftorright && core->GetDictionary().Get("Two-handed quickslots with offhand equipped", 0) && TwoHandedEquipped()) return nullptr;
 
 	CREItem* ret;
 
@@ -2112,6 +2113,9 @@ HCStrings Inventory::WhyCantEquip(int slot, int twohanded, bool ranged) const
 			}
 		} else if (slot == SLOT_LEFT) {
 			return HCStrings::NotInOffhand;
+		}
+		if (!core->GetDictionary().Get("Two-handed quickslots with offhand equipped", 0) && IsSlotBlocked(slot)) {
+			return HCStrings::OffhandUsed;
 		}
 	}
 	return HCStrings::count;

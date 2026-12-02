@@ -338,7 +338,8 @@ def SelectPickerColor (stat):
 def SetupEquipment (pc, button, size, stats):
 	# Weapon
 	slotItem = GemRB.GetSlotItem (pc, GemRB.GetEquippedQuickSlot (pc))
-	twoHanded = slotItem and slotItem["Flags"] & IE_INV_ITEM_TWOHANDED
+	twoHanded = (GemRB.GetVar ("Two-handed quickslots with offhand equipped") and
+		slotItem and slotItem["Flags"] & IE_INV_ITEM_TWOHANDED)
 	if slotItem:
 		item = GemRB.GetItem (slotItem["ItemResRef"])
 		if item['AnimationType'] != '':
