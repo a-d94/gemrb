@@ -78,6 +78,8 @@ ProjectileServer::ProjectileServer() noexcept
 std::unique_ptr<Projectile> ProjectileServer::CreateDefaultProjectile(size_t idx)
 {
 	auto pro = std::make_unique<Projectile>();
+	// The implicit no-projectile effect resolves immediately. Missing custom projectiles keep their fallback speed.
+	if (idx == 0 || idx == (unsigned int) ~0) pro->Speed = 0;
 
 	//take care, this projectile is not freed up by the server
 	if (idx == (unsigned int) ~0) {
