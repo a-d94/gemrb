@@ -1591,8 +1591,7 @@ GEM_EXPORT void UpdateActorConfig()
 	CFGCache.warCries = core->GetDictionary().Get("Attack Sounds", 1);
 	CFGCache.preferSneakAttack = core->GetDictionary().Get("3E Thief Sneak Attack", 0);
 	CFGCache.strengthBackstab = core->GetDictionary().Get("Strength Backstab", 0);
-	CFGCache.classicImprovedInvisibility = core->GetDictionary().Get("Classic improved invisibility bonuses", 0) &&
-					     !core->HasFeature(GFFlags::HAS_EE_EFFECTS) &&
+	CFGCache.classicImprovedInvisibility = !core->HasFeature(GFFlags::HAS_EE_EFFECTS) &&
 					     !core->HasFeature(GFFlags::RULES_3ED) &&
 					     !core->HasFeature(GFFlags::PST_STATE_FLAGS);
 	// BG2 Fixpack supplies the saving throw bonuses through a separate spell.
