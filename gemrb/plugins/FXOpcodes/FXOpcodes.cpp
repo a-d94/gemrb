@@ -1655,22 +1655,12 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		return FX_NOT_APPLIED;
 	}
 
-	bool base = fx->TimingMode == FX_DURATION_INSTANT_PERMANENT;
+	const bool base = fx->TimingMode == FX_DURATION_INSTANT_PERMANENT;
+	const bool adjustCurrent = fx->Parameter2 < 3 && fx->FirstApply && (base || !(fx->IsVariable & 1));
+	const int oldMaxHP = adjustCurrent ? static_cast<int>(target->GetStat(IE_MAXHITPOINTS)) : 0;
 
 	switch (fx->Parameter2) {
 		case 0:
-			// random value Parameter1 is set by level_check in EffectQueue
-			if (base) {
-				BASE_ADD(IE_MAXHITPOINTS, fx->Parameter1);
-				BASE_ADD(IE_HITPOINTS, fx->Parameter1);
-			} else {
-				STAT_ADD(IE_MAXHITPOINTS, fx->Parameter1);
-				if (fx->FirstApply && !(fx->IsVariable & 1)) {
-					BASE_ADD(IE_HITPOINTS, fx->Parameter1);
-					fx->IsVariable |= 1;
-				}
-			}
-			break;
 		case 3: // no current hp bonus
 			// random value Parameter1 is set by level_check in EffectQueue
 			if (base) {
@@ -1686,22 +1676,12 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 			} else {
 				STAT_SET(IE_MAXHITPOINTS, fx->Parameter1);
 			}
-			// seems to be fine (testing with bg2 helm of balduran)
-			if (fx->Parameter2 == 1 && fx->FirstApply && !(fx->IsVariable & 1)) {
-				BASE_ADD(IE_HITPOINTS, fx->Parameter1);
-				fx->IsVariable |= 1;
-			}
 			break;
 		case 2:
 			if (base) {
 				BASE_MUL(IE_MAXHITPOINTS, fx->Parameter1);
-				BASE_MUL(IE_HITPOINTS, fx->Parameter1);
 			} else {
 				target->NewStat(IE_MAXHITPOINTS, target->GetStat(IE_MAXHITPOINTS) * fx->Parameter1 / 100, MOD_ABSOLUTE);
-				if (fx->FirstApply && !(fx->IsVariable & 1)) {
-					target->NewBase(IE_HITPOINTS, target->GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100, MOD_ABSOLUTE);
-					fx->IsVariable |= 1;
-				}
 			}
 			break;
 		case 5: // no current hp bonus
@@ -1711,6 +1691,15 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 				STAT_MUL(IE_MAXHITPOINTS, fx->Parameter1);
 			}
 			break;
+	}
+
+	if (adjustCurrent) {
+		const int gain = static_cast<int>(target->GetStat(IE_MAXHITPOINTS)) - oldMaxHP;
+		if (gain > 0) {
+			// Don't clamp against the previous maximum while effects are being applied.
+			target->SetBaseNoPCF(IE_HITPOINTS, target->GetBase(IE_HITPOINTS) + gain);
+		}
+		if (!base) fx->IsVariable |= 1; // persist the one-time bonus with the effect
 	}
 	return FX_PERMANENT;
 }
