@@ -2944,11 +2944,17 @@ int Map::CheckRestInterruptsAndPassTime(const Point& pos, int hours, int day)
 		return hours - step;
 	}
 
+	const bool hourlyRestInterrupts = core->GetDictionary().Get("Hourly rest interruption checks", 0);
+	if (!hourlyRestInterrupts && RAND(0, 99) >= chance) {
+		game->AdvanceTime(hours * core->Time.hour_size);
+		return 0;
+	}
+
 	unsigned int spawncount = 0;
 	int spawnamount = game->GetTotalPartyLevel(true) * RestHeader.Difficulty;
 	if (spawnamount < 1) spawnamount = 1;
 	for (int i = 0; i < hours; i++) {
-		if (RAND(0, 99) < chance) {
+		if (!hourlyRestInterrupts || RAND(0, 99) < chance) {
 			int idx = RAND(0, RestHeader.CreatureNum - 1);
 			while (spawnamount > 0 && spawncount < RestHeader.Maximum) {
 				if (!SpawnCreature(pos, RestHeader.CreResRef[idx], Size(20, 20), RestHeader.RandomWalkDistance, &spawnamount, &spawncount)) {
