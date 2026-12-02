@@ -525,7 +525,7 @@ def GetNumberedSpells (Book, Prefix, Level):
 		SpellName = "%s%d%02d" % (Prefix, Level, i + 1)
 		if HideSpellTable and HideSpellTable.GetValue (SpellName, "IS_HIDDEN", GTV_INT):
 			continue
-		if SpecialSpellTable and SpecialSpellTable.GetRowIndex (SpellName) >= 0:
+		if SpecialSpellTable and SpecialSpellTable.GetRowIndex (SpellName) is not None:
 			if SpecialSpellTable.GetValue (SpellName, "FLAGS", GTV_INT) & SP_HLA:
 				continue
 		Spell = GemRB.GetSpell (SpellName, 1)
