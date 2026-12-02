@@ -896,6 +896,7 @@ static int check_type(Actor* actor, const Effect& fx, bool doBounce, bool decrem
 	if (fx.PrimaryType && (bounce & BNC_SCHOOL) && !pierce) {
 		if (actor->fxqueue.HasEffectWithParam(fx_school_bounce_ref, fx.PrimaryType)) {
 			Log(DEBUG, "EffectQueue", "Bounced by school");
+			return -1;
 		}
 	}
 
@@ -909,7 +910,7 @@ static int check_type(Actor* actor, const Effect& fx, bool doBounce, bool decrem
 	//level decrementing bounce check
 	if (fx.Power && (bounce & BNC_LEVEL_DEC) && !pierce) {
 		const auto* ward = actor->fxqueue.HasEffectWithParamPair(fx_level_bounce_dec_ref, 0, fx.Power);
-		if (decrementSpellLevel ? actor->fxqueue.DecreaseParam1OfEffect(fx_level_bounce_dec_ref, fx.Power) : ward && ward->Parameter1 > 0) {
+		if (ward && (decrementSpellLevel ? actor->fxqueue.DecreaseParam1OfEffect(fx_level_bounce_dec_ref, fx.Power) : ward->Parameter1 > 0)) {
 			Log(DEBUG, "EffectQueue", "Bounced by level (decrementing)");
 			return -1;
 		}

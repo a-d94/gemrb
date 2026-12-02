@@ -386,7 +386,7 @@ bool Projectile::FailedIDS(const Actor* target) const
 	return fail;
 }
 
-void Projectile::Payload()
+void Projectile::Payload(bool reflectAreaSpells)
 {
 	if (Shake) {
 		core->timer.SetScreenShake(Point(Shake, Shake), Shake);
@@ -413,6 +413,16 @@ void Projectile::Payload()
 
 	if (Target) {
 		target = area->GetActorByGlobalID(Target);
+		if (target && effects && !reflectAreaSpells) {
+			Actor* caster = area->GetActorByGlobalID(Caster);
+			if (caster != target || effects.HasHostileEffects()) {
+				const int result = effects.CheckImmunity(target);
+				if (result <= 0) {
+					target = result < 0 ? caster : nullptr;
+					if (target) Target = target->GetGlobalID();
+				}
+			}
+		}
 	} else {
 		//the target will be the original caster
 		//in case of single point area target (dimension door)
@@ -544,7 +554,8 @@ ProjectileState Projectile::GetNextTravelState()
 		return state;
 	}
 
-	if (state == ProjectileState::TRAVELLING) {
+	const bool reflectAreaSpells = core->GetDictionary().Get("Reflect area spells", 0);
+	if (reflectAreaSpells && state == ProjectileState::TRAVELLING) {
 		switch (ResolveTargetImmunity()) {
 			case TargetImmunity::Blocked:
 				effects = EffectQueue();
@@ -567,7 +578,7 @@ ProjectileState Projectile::GetNextTravelState()
 			ApplyDefault();
 		}
 		if (!ArrivalSound.IsEmpty()) StopSound();
-		Payload();
+		Payload(reflectAreaSpells);
 
 		return ProjectileState::HIT;
 	}
@@ -1035,6 +1046,7 @@ void Projectile::LineTarget(Path::const_iterator beg, Path::const_iterator end)
 	Actor* original = area->GetActorByGlobalID(Caster);
 	int targetFlags = CalculateTargetFlag();
 	uint32_t time = core->GetGame()->GameTime;
+	const bool reflectAreaSpells = core->GetDictionary().Get("Reflect area spells", 0);
 	auto iter = beg;
 
 	do {
@@ -1072,7 +1084,7 @@ void Projectile::LineTarget(Path::const_iterator beg, Path::const_iterator end)
 				continue;
 			}
 
-			if (effects.CheckImmunity(target, false, decrementSpellLevel) <= 0) continue;
+			if (effects.CheckImmunity(target, !reflectAreaSpells, !reflectAreaSpells || decrementSpellLevel) <= 0) continue;
 
 			EffectQueue eff = effects;
 			eff.SetOwner(original);
