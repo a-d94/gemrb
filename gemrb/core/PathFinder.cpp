@@ -292,6 +292,23 @@ static PathMapFlags AccumulateAlongTheLine(const TileProps& tileProps, PathFinde
 // target (the goal must be in sight of the end, if PF_SIGHT is specified)
 Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCacheSnapshot, const TileProps& tileProps, const Point& source, const Point& destination, const ActorPathContext& actorContext, unsigned int minDistance, int pathfindingFlags)
 {
+	return SearchPath(traversabilityCacheSnapshot, tileProps, source, destination, actorContext, minDistance, pathfindingFlags).path;
+}
+
+Path PathFinder::FindPathAvoidingActors(const TraversabilityCache::Data_t& traversabilityCacheSnapshot, const TileProps& tileProps, const Point& source, const Point& destination, const ActorPathContext& actorContext, unsigned int minDistance, int pathfindingFlags, bool canBump)
+{
+	auto baseline = SearchPath(traversabilityCacheSnapshot, tileProps, source, destination, actorContext, minDistance, pathfindingFlags & ~PF_ACTORS_ARE_BLOCKING);
+	if (!baseline.path || (!baseline.reachedGoal && canBump)) return std::move(baseline.path);
+
+	// Bound the actor-blocking pass by twice the baseline cost plus 100 tiles.
+	const uint64_t costLimit = baseline.reachedGoal ? 2ull * baseline.cost + 100u * static_cast<uint32_t>(COST_SCALE) : 0;
+	auto detour = SearchPath(traversabilityCacheSnapshot, tileProps, source, destination, actorContext, minDistance, pathfindingFlags | PF_ACTORS_ARE_BLOCKING, costLimit);
+	if (detour.reachedGoal || !canBump) return std::move(detour.path);
+	return std::move(baseline.path);
+}
+
+PathFinder::SearchResult PathFinder::SearchPath(const TraversabilityCache::Data_t& traversabilityCacheSnapshot, const TileProps& tileProps, const Point& source, const Point& destination, const ActorPathContext& actorContext, unsigned int minDistance, int pathfindingFlags, uint64_t costLimit)
+{
 	TRACY(ZoneScoped);
 
 	const unsigned int actorCircleSize = actorContext.circleSize;
@@ -301,6 +318,7 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 			   actorContext.scriptName, source, destination,
 			   minDistance, actorCircleSize);
 	const bool actorsAreBlocking = pathfindingFlags & PF_ACTORS_ARE_BLOCKING;
+	const bool smoothedAStar = pathfindingFlags & PF_SMOOTHED_ASTAR;
 	const auto blockingTraversabilityValue = actorsAreBlocking ? TraversabilityCache::TraversabilityCellValueActor : TraversabilityCache::TraversabilityCellValueActorNonTraversable;
 
 	// The search runs in searchmap (tile) space; navmap pixels are used only to relocate a blocked
@@ -326,7 +344,7 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 	// waypoint list below would be nonsense.
 	if (smptSource == smptDest) return {};
 
-	if (minDistance < actorCircleSize && !(GetBlockedInRadiusTile(tileProps, smptDest, actorCircleSize) & (PathMapFlags::PASSABLE | PathMapFlags::ACTOR))) {
+	if (!smoothedAStar && minDistance < actorCircleSize && !(GetBlockedInRadiusTile(tileProps, smptDest, actorCircleSize) & (PathMapFlags::PASSABLE | PathMapFlags::ACTOR))) {
 		LogDebugPathfinder("FindPath", "{} can't fit in destination", actorContext.scriptName);
 		return {};
 	}
@@ -385,6 +403,8 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 
 	bool foundPath = false;
 	unsigned int squaredMinDist = minDistance * minDistance;
+	SearchmapPoint closest = smptSource;
+	auto closestDist = smoothedAStar ? SquaredDistance(nmptSource, nmptDest) : 0u;
 
 	// Weighted heuristic. Finds sub-optimal paths but should be quite a bit faster
 	constexpr float_t HEURISTIC_WEIGHT = 1.5;
@@ -408,7 +428,7 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 	const auto walkableFromPixel = [&](const NavmapPoint& from, const SearchmapPoint& to) {
 		return walkableLine(GridRayCast { NavmapPoint(from), to.ToNavmapCenter() });
 	};
-	const auto getHeuristic = [&](const SearchmapPoint& smptChild, const int& smptChildIdx) -> uint32_t {
+	const auto queuePriority = [&](const SearchmapPoint& smptChild, uint32_t cost) -> uint32_t {
 		const int xDist = smptChild.x - smptDest.x;
 		const int yDist = smptChild.y - smptDest.y;
 		// sqrtf, not hypotf: hypot()'s overflow/underflow scaling only matters when the squares
@@ -423,7 +443,7 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 		// costs are never negative.
 		const uint32_t heuristicFixed = static_cast<uint32_t>(
 			std::floor(HEURISTIC_WEIGHT * distance * COST_SCALE + 0.5f));
-		return distFromStart[smptChildIdx] + heuristicFixed;
+		return cost + heuristicFixed;
 	};
 
 	constexpr uint8_t ITERATION_FREQUENCY_OF_CHECKING_TIMEOUT = 25;
@@ -464,6 +484,14 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 			break;
 		}
 
+		if (smoothedAStar && smptCurrent != smptSource) {
+			const auto remaining = SquaredDistance(smptCurrent.ToNavmapCenter(), nmptDest);
+			if (remaining < closestDist) {
+				closest = smptCurrent;
+				closestDist = remaining;
+			}
+		}
+
 		// Cell is stamped (generation matches); safe to write isClosed directly.
 		isClosed[smptCurrentIdx] = true;
 
@@ -496,15 +524,15 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 			// A fresh cell reads as infinitely far.
 			const uint32_t oldDist = (genOf[smptChildIdx] == searchGen) ? distFromStart[smptChildIdx] : std::numeric_limits<uint32_t>::max();
 
-			// Theta*'s candidate: reach the child straight from the current node's parent.
-			// Committed only once it is reachable and an improvement, so a failed line-of-sight
-			// test leaves the cell untouched.
-			uint32_t bestDist = parentDist + StepCost(smptParent, smptChild);
+			SearchmapPoint bestParent = smoothedAStar ? smptCurrent : smptParent;
+			uint32_t bestDist = (smoothedAStar ? distFromStart[smptCurrentIdx] : parentDist) + StepCost(bestParent, smptChild);
 			if (bestDist >= oldDist) continue;
-			SearchmapPoint bestParent = smptParent;
 
-			// Theta-star path if there is LOS
-			if (!walkableTo(smptParent, smptChild)) {
+			if (smoothedAStar) {
+				// Cardinal neighbours share an edge. A large actor can still be blocked between
+				// diagonal neighbours; use the same crossing check as the Theta* fallback.
+				if (dxAdjacent[i] && dyAdjacent[i] && !walkableTo(smptCurrent, smptChild)) continue;
+			} else if (!walkableTo(smptParent, smptChild)) {
 				// Fall back to A-star path
 				bestDist = std::numeric_limits<uint32_t>::max();
 				// Find already visited neighbour with shortest: path from start + path to child
@@ -532,20 +560,26 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 				if (bestDist >= oldDist) continue;
 			}
 
+			const uint32_t newCost = queuePriority(smptChild, bestDist);
+			if (costLimit && newCost > costLimit) continue;
+
 			// Commit. First touch: stamp the cell before writing any field.
 			genOf[smptChildIdx] = searchGen;
 			isClosed[smptChildIdx] = false;
 			parents[smptChildIdx] = bestParent;
 			distFromStart[smptChildIdx] = bestDist;
 
-			const uint32_t newCost = getHeuristic(smptChild, smptChildIdx);
 			// The queue keys on the cell index, and holds at most one entry per cell: this
 			// either queues the child or moves the entry it already has down to the new cost.
 			open.Push(smptChild, uint32_t(smptChildIdx), newCost);
 		}
 	}
 
-	if (foundPath) {
+	// Don't hand movement a tiny partial route that can trigger repeated steps and retries.
+	const bool partial = smoothedAStar && !foundPath && closest != smptSource &&
+			     SquaredDistance(nmptSource, closest.ToNavmapCenter()) > 40u * 40u;
+	if (foundPath || partial) {
+		if (partial) smptDest = closest;
 		// Walk the parent chain back from the destination. The source is the one cell that is its
 		// own parent and ends the walk.
 		std::vector<SearchmapPoint>& waypoints = searchState.waypoints;
@@ -600,7 +634,7 @@ Path PathFinder::FindPath(const TraversabilityCache::Data_t& traversabilityCache
 			resultPath.PrependStep(std::move(newStep));
 		}
 
-		return resultPath;
+		return { std::move(resultPath), distFromStart[smptDest.y * mapSize.w + smptDest.x], foundPath };
 	}
 
 	LogDebugPathfinder("FindPath", "Pathing failed for {}", actorContext.scriptName);

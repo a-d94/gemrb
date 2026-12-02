@@ -724,6 +724,77 @@ TEST(FindPathTest, WillNotEnterASealedRoom)
 	ASSERT_TRUE(path.Empty());
 }
 
+TEST(FindPathTest, SmoothedAStarReturnsPartialRouteOnlyWhenItMakesProgress)
+{
+	const TestSearchMap map {
+		"#############",
+		"#.....#.....#",
+		"#S....#....E#",
+		"#.....#.....#",
+		"#############"
+	};
+	const test::TestTraversability traversability { map };
+	const Point from = map.Start();
+	const Point to = map.End();
+	ASSERT_TRUE(test::CallFindPath(map, traversability, from, to).Empty());
+	const int flags = PF_SIGHT | PF_SMOOTHED_ASTAR;
+	const Path partial = test::CallFindPath(map, traversability, from, to, nullptr, 1, flags);
+	ASSERT_FALSE(partial.Empty());
+	EXPECT_EQ(partial.GetLastStep().point, TestSearchMap::Nav(5, 2));
+	EXPECT_TRUE(test::PathIsSane(map, from, partial));
+
+	const Point nearWall = TestSearchMap::Nav(3, 2);
+	EXPECT_TRUE(test::CallFindPath(map, traversability, nearWall, to, nullptr, 1, flags).Empty());
+}
+
+TEST(FindPathTest, SmoothedAStarTakesShortCrowdDetourEvenWhenMoverCanBump)
+{
+	const TestSearchMap map {
+		"#############",
+		"#S....1....E#",
+		"#.....#.....#",
+		"#...........#",
+		"#############"
+	};
+	const test::TestTraversability traversability { map, true };
+	ActorPathContext mover;
+	mover.circleSize = 1;
+	const auto path = PathFinder::FindPathAvoidingActors(traversability.Data(), map.Props(), map.Start(), map.End(),
+							 mover, 0, PF_SIGHT | PF_SMOOTHED_ASTAR, true);
+	ASSERT_FALSE(path.Empty());
+	EXPECT_EQ(path.GetLastStep().point, map.End());
+	EXPECT_TRUE(test::PathIsSane(map, map.Start(), path));
+	const auto tiles = test::PathTiles(map.Start(), path);
+	EXPECT_EQ(std::find(tiles.begin(), tiles.end(), SearchmapPoint { map.ActorPosOf(0) }), tiles.end());
+}
+
+TEST(FindPathTest, SmoothedAStarAbandonsLongCrowdDetourButOnlyBumpersUseDirectRoute)
+{
+	std::vector<std::string> rows { "#############", "#S....1....E#" };
+	rows.insert(rows.end(), 130, "#.....#.....#");
+	rows.emplace_back("#...........#");
+	rows.emplace_back("#############");
+	const TestSearchMap map { rows };
+	const test::TestTraversability traversability { map, true };
+	ActorPathContext mover;
+	mover.circleSize = 1;
+	const Point from = map.Start();
+	const Point to = map.End();
+	const int flags = PF_SIGHT | PF_SMOOTHED_ASTAR;
+	const Path unbounded = test::CallFindPath(map, traversability, from, to, nullptr, 1, flags | PF_ACTORS_ARE_BLOCKING);
+	ASSERT_FALSE(unbounded.Empty());
+	EXPECT_EQ(unbounded.GetLastStep().point, to);
+
+	const auto bumper = PathFinder::FindPathAvoidingActors(traversability.Data(), map.Props(), from, to, mover, 0, flags, true);
+	ASSERT_FALSE(bumper.Empty());
+	EXPECT_EQ(bumper.GetLastStep().point, to);
+	EXPECT_EQ(bumper.Size(), 1u);
+
+	const auto nonBumper = PathFinder::FindPathAvoidingActors(traversability.Data(), map.Props(), from, to, mover, 0, flags, false);
+	ASSERT_FALSE(nonBumper.Empty());
+	EXPECT_EQ(nonBumper.GetLastStep().point, TestSearchMap::Nav(5, 1));
+}
+
 // A bigger actor cannot use a gap a small one fits through. Both walkers are drawn, so their
 // sizes are read off the map rather than passed in beside it.
 TEST(FindPathTest, RespectsActorSize)

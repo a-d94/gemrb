@@ -794,6 +794,15 @@ Path PathFinderScheduler::PerformPathCalculation(const TraversabilityCache::Data
 		InOutCurrentRequest.payload.selfBumpable
 	};
 
+	const int flags = InOutCurrentRequest.payload.pathfindingFlags;
+	if ((flags & PF_SMOOTHED_ASTAR) && (flags & PF_ACTORS_ARE_BLOCKING)) {
+		return PathFinder::FindPathAvoidingActors(
+			currentTraversabilityCacheSnapshot, currentTileProps,
+			InOutCurrentRequest.payload.source, InOutCurrentRequest.payload.destination,
+			actorContext, InOutCurrentRequest.payload.minDistance, flags,
+			InOutCurrentRequest.payload.canRePathIgnoringActors);
+	}
+
 	auto foundPath = PathFinder::FindPath(
 		currentTraversabilityCacheSnapshot,
 		currentTileProps,

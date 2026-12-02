@@ -640,7 +640,9 @@ void Movable::ScheduleFindPath(
 	const bool selfBumpable = !self || self->ValidTarget(GA_ONLY_BUMPABLE);
 	bool canRePathIgnoringActors = false;
 	int pathfindingFlags = PF_SIGHT | InOptionalAdditionalFlags;
-	if (InRequestType == FindPathRequestType::WalkTo) {
+	const bool smoothedAStar = core->GetDictionary().Get("Use smoothed A-star pathfinding", 0);
+	if (smoothedAStar) pathfindingFlags |= PF_SMOOTHED_ASTAR;
+	if (InRequestType == FindPathRequestType::WalkTo || (smoothedAStar && InRequestType == FindPathRequestType::AddWaypoint)) {
 		canRePathIgnoringActors = self && self->ValidTarget(GA_CAN_BUMP);
 		pathfindingFlags |= PF_ACTORS_ARE_BLOCKING;
 	}

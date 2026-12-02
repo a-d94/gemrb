@@ -150,7 +150,8 @@ static_assert(std::is_nothrow_move_constructible<Path>::value, "Path should be n
 enum {
 	PF_SIGHT = 1,
 	PF_BACKAWAY = 2,
-	PF_ACTORS_ARE_BLOCKING = 4
+	PF_ACTORS_ARE_BLOCKING = 4,
+	PF_SMOOTHED_ASTAR = 8
 };
 
 // SEARCHMAP_TILE_WIDTH/HEIGHT/DIAGONAL live in Region.h, beside SearchmapPoint
@@ -266,6 +267,9 @@ public:
 
 	/* Finds the path which leads to near d */
 	static Path FindPath(const TraversabilityCache::Data_t& traversabilityCacheSnapshot, const TileProps& tileProps, const Point& source, const Point& destination, const ActorPathContext& actorContext, unsigned int minDistance = 0, int pathfindingFlags = PF_SIGHT);
+
+	// Try a bounded detour around bumpable actors, with the unobstructed route as a fallback.
+	static Path FindPathAvoidingActors(const TraversabilityCache::Data_t& traversabilityCacheSnapshot, const TileProps& tileProps, const Point& source, const Point& destination, const ActorPathContext& actorContext, unsigned int minDistance, int pathfindingFlags, bool canBump);
 
 	static bool IsVisibleLOS(const TileProps& tileProps, const Point& s, const Point& d);
 	static bool IsVisibleLOS(const TileProps& tileProps, const SearchmapPoint& s, const SearchmapPoint& d);
@@ -449,6 +453,14 @@ public:
 
 	/** Calculate the end point of a line starting at p with given steps and orientation. */
 	static PathNode CalculateLineEnd(const TileProps& tileProps, const Point& p, int steps, orient_t orient);
+
+private:
+	struct SearchResult {
+		Path path;
+		uint32_t cost = 0;
+		bool reachedGoal = false;
+	};
+	static SearchResult SearchPath(const TraversabilityCache::Data_t& traversabilityCacheSnapshot, const TileProps& tileProps, const Point& source, const Point& destination, const ActorPathContext& actorContext, unsigned int minDistance, int pathfindingFlags, uint64_t costLimit = 0);
 };
 }
 
