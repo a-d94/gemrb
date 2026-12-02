@@ -90,6 +90,7 @@ struct CRESpellMemorization {
 
 	std::vector<Holder<CREKnownSpell>> knownSpells;
 	std::vector<Holder<CREMemorizedSpell>> memorizedSpells;
+	std::weak_ptr<CRESpellMemorization> projectionSource;
 };
 
 struct SpellExtHeader {
@@ -123,6 +124,21 @@ private:
 	int sorcerer = 0;
 	int innate;
 
+	struct ConsumptionState {
+		uint64_t charges = 0;
+		uint64_t layout = 0;
+	};
+	Holder<ConsumptionState> consumption;
+	uint64_t spellInfoRevision = 0;
+	uint64_t projectionLayout = 0;
+	bool projectionBook = false;
+	bool customSpellInfo = false;
+
+	void CopySpells(const Spellbook& source, bool shareConsumption);
+	void InvalidateSharedCharges();
+	void MemorizationChanged();
+	void EnsureSpellInfo();
+
 	/** Sets spell from memorized as 'already-cast' */
 	bool DepleteSpell(CREMemorizedSpell* spl);
 	/** Depletes a sorcerer type spellpage by one */
@@ -154,6 +170,10 @@ public:
 
 	/** duplicates the source spellbook into the current one */
 	void CopyFrom(const Actor* source);
+	/** Retains a filtered book, but uses the source's memorized charges. */
+	void ShareProjectionConsumption(Spellbook& source);
+	bool SharesConsumptionWith(const Spellbook& other) const;
+	bool RemoveBonusMemorizations(unsigned int type, unsigned int level, ieDword bonus = 0);
 	/** Check if the spell is memorised, optionally deplete it (casting) */
 	bool HaveSpell(const ResRef& resref, ieDword flags);
 	bool HaveSpell(int spellid, ieDword flags);

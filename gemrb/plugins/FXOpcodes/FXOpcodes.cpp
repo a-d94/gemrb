@@ -6908,6 +6908,9 @@ int fx_puppet_marker(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	}
 	STAT_SET(IE_PUPPETMASTERTYPE, fx->Parameter2);
 	STAT_SET(IE_PUPPETMASTERID, master->GetGlobalID());
+	if (fx->Parameter2 == 2 && core->GetDictionary().Get("Share projected image spell consumption", 0)) {
+		target->spellbook.ShareProjectionConsumption(master->spellbook);
+	}
 	//These will be seen in PrevStats after an update in Master
 	master->SetStat(IE_PUPPETID, target->GetGlobalID(), 0);
 	master->SetStat(IE_PUPPETTYPE, fx->Parameter2, 0);
@@ -7232,14 +7235,30 @@ int fx_activate_spell_sequencer(Scriptable* Owner, Actor* target, Effect* fx)
 		return FX_NOT_APPLIED;
 	}
 
-	//cast 1-4 spells stored in the spell sequencer
-	Owner->DirectlyCastSpell(target, sequencer->Resource, fx->CasterLevel, false, false);
-	Owner->DirectlyCastSpell(target, sequencer->Resource2, fx->CasterLevel, false, false);
-	Owner->DirectlyCastSpell(target, sequencer->Resource3, fx->CasterLevel, false, false);
-	Owner->DirectlyCastSpell(target, sequencer->Resource4, fx->CasterLevel, false, false);
+	if (core->GetDictionary().Get("Share projected image spell consumption", 0)) {
+		ieDword peerID = 0;
+		if (actor->GetSafeStat(IE_PUPPETMASTERTYPE) == 2) {
+			peerID = actor->GetSafeStat(IE_PUPPETMASTERID);
+		} else if (actor->GetSafeStat(IE_PUPPETTYPE) == 2) {
+			peerID = actor->GetSafeStat(IE_PUPPETID);
+		}
+		if (Actor* peer = peerID ? core->GetGame()->GetActorByGlobalID(peerID) : nullptr) {
+			if (actor->spellbook.SharesConsumptionWith(peer->spellbook)) {
+				if (Effect* other = peer->fxqueue.HasEffectWithSource(fx_spell_sequencer_active_ref, fx->Resource)) {
+					other->TimingMode = FX_DURATION_JUST_EXPIRED;
+					peer->spellbook.UnmemorizeSpell(fx->SourceRef, false, 0);
+				}
+			}
+		}
+	}
 
-	//remove the spell sequencer store effect
+	// Consume the store before dispatch, which may apply more effects to the caster.
+	const std::array<ResRef, 4> spells { sequencer->Resource, sequencer->Resource2, sequencer->Resource3, sequencer->Resource4 };
+	const int casterLevel = fx->CasterLevel;
 	sequencer->TimingMode = FX_DURATION_JUST_EXPIRED;
+	for (const auto& spell : spells) {
+		Owner->DirectlyCastSpell(target, spell, casterLevel, false, false);
+	}
 	return FX_NOT_APPLIED;
 }
 

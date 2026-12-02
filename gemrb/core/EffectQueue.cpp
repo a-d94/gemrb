@@ -1322,21 +1322,6 @@ void EffectQueue::RemoveAllEffects(ieDword opcode)
 	}
 }
 
-static bool RemoveMemo(Actor* ownerActor, unsigned int type, unsigned int idx, ieDword bonus = 0)
-{
-	CRESpellMemorization* sm = ownerActor->spellbook.GetSpellMemorization(type, idx);
-	size_t diff = sm->SlotCountWithBonus - sm->SlotCount;
-	if (diff == 0) return false;
-
-	if (sm->SlotCount >= sm->memorizedSpells.size()) return false;
-	diff = std::min(diff, sm->memorizedSpells.size());
-	if (bonus) diff = std::min<size_t>(diff, bonus);
-	for (size_t j = 0; j < diff; j++) {
-		sm->memorizedSpells.pop_back();
-	}
-	return true;
-}
-
 void EffectQueue::RemoveBonusMemorizations(const Effect& fx)
 {
 	static EffectRef fx_spell_bonus1_ref = { "WizardSpellSlotsModifier", -1 };
@@ -1358,21 +1343,22 @@ void EffectQueue::RemoveBonusMemorizations(const Effect& fx)
 		return;
 	}
 
-	// delete granted memorizations
+	auto& book = ownerActor->spellbook;
+	// Delete granted memorizations.
 	if (fx.Parameter2 == 0) {
 		// doubled counts up to fx.Parameter1 level
-		unsigned int level = std::min(fx.Parameter1, ownerActor->spellbook.GetSpellLevelCount(type));
+		unsigned int level = std::min(fx.Parameter1, book.GetSpellLevelCount(type));
 		for (unsigned int i = 0; i < level; i++) {
-			if (!RemoveMemo(ownerActor, type, i)) continue;
+			book.RemoveBonusMemorizations(type, i);
 		}
 	} else if (fx.Parameter2 == 0x200) {
 		// doubled counts at fx.Parameter1 level
 		unsigned int level = fx.Parameter1;
-		if (level > ownerActor->spellbook.GetSpellLevelCount(type)) return;
-		RemoveMemo(ownerActor, type, level);
+		if (level > book.GetSpellLevelCount(type)) return;
+		book.RemoveBonusMemorizations(type, level);
 	} else {
 		// fx.Parameter1 bonus to all levels in param2 mask
-		unsigned int level = ownerActor->spellbook.GetSpellLevelCount(type);
+		unsigned int level = book.GetSpellLevelCount(type);
 		int mask = 1;
 		for (unsigned int i = 0; i < level; i++) {
 			if (!(fx.Parameter2 & mask)) {
@@ -1380,7 +1366,7 @@ void EffectQueue::RemoveBonusMemorizations(const Effect& fx)
 				continue;
 			}
 
-			RemoveMemo(ownerActor, type, i, fx.Parameter1);
+			book.RemoveBonusMemorizations(type, i, fx.Parameter1);
 			mask <<= 1;
 		}
 	}

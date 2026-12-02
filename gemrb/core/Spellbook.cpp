@@ -66,42 +66,62 @@ Spellbook::~Spellbook()
 
 void Spellbook::CopyFrom(const Actor* source)
 {
-	if (!source) {
-		return;
+	if (source && &source->spellbook != this) {
+		CopySpells(source->spellbook, false);
 	}
+}
 
-	// clear it first
+void Spellbook::ShareProjectionConsumption(Spellbook& source)
+{
+	if (&source == this) return;
+	if (!source.consumption) source.consumption = MakeHolder<ConsumptionState>();
+	if (projectionBook && consumption == source.consumption && projectionLayout == consumption->layout) return;
+
+	projectionBook = true;
+	consumption = source.consumption;
+	projectionLayout = consumption->layout;
+	CopySpells(source, true);
+}
+
+bool Spellbook::SharesConsumptionWith(const Spellbook& other) const
+{
+	return consumption && consumption == other.consumption;
+}
+
+void Spellbook::CopySpells(const Spellbook& source, bool shareConsumption)
+{
 	spells.clear();
 	spells.resize(NUM_BOOK_TYPES);
 	ClearSpellInfo();
 
-	// ees exclude some spells
-	auto CannotCopy = [](const ResRef& spellRef) {
-		return gamedata->GetSpecialSpell(spellRef) & SpecialSpell::NoClone;
+	auto cannotCopy = [](const ResRef& spellRef) {
+		const int flags = gamedata->GetSpecialSpell(spellRef);
+		return flags >= 0 && (flags & SpecialSpell::NoClone);
 	};
-	const Spellbook& wikipedia = source->spellbook;
 
 	for (int t = 0; t < NUM_BOOK_TYPES; t++) {
-		for (const auto& wm : wikipedia.spells[t]) {
-			unsigned int k;
+		for (const auto& wm : source.spells[t]) {
 			auto sm = MakeHolder<CRESpellMemorization>();
 			spells[t].push_back(sm);
 			sm->Level = wm->Level;
 			sm->SlotCount = wm->SlotCount;
 			sm->SlotCountWithBonus = wm->SlotCountWithBonus;
 			sm->Type = wm->Type;
-			for (k = 0; k < wm->knownSpells.size(); k++) {
-				if (CannotCopy(wm->knownSpells[k]->SpellResRef)) continue;
-				sm->knownSpells.emplace_back(wm->knownSpells[k]);
+			if (shareConsumption) {
+				if (auto originalPage = wm->projectionSource.lock()) sm->projectionSource = originalPage;
+				else sm->projectionSource = wm;
 			}
-			for (k = 0; k < wm->memorizedSpells.size(); k++) {
-				if (CannotCopy(wm->memorizedSpells[k]->SpellResRef)) continue;
-				sm->memorizedSpells.emplace_back(wm->memorizedSpells[k]);
+			for (const auto& known : wm->knownSpells) {
+				if (!cannotCopy(known->SpellResRef)) sm->knownSpells.push_back(known);
+			}
+			for (const auto& memorized : wm->memorizedSpells) {
+				if (cannotCopy(memorized->SpellResRef)) continue;
+				sm->memorizedSpells.push_back(shareConsumption ? memorized : MakeHolder<CREMemorizedSpell>(*memorized));
 			}
 		}
 	}
 
-	sorcerer = wikipedia.sorcerer;
+	sorcerer = source.sorcerer;
 }
 
 //ITEM, SPPR, SPWI, SPIN, SPCL
@@ -361,6 +381,7 @@ unsigned int Spellbook::GetKnownSpellsCount(int type, unsigned int level) const
 //this one purges all instances of known spells of the same name from memory
 void Spellbook::RemoveMemorization(Holder<CRESpellMemorization> sm, const ResRef& resRef)
 {
+	const auto previousSize = sm->memorizedSpells.size();
 	for (auto ms = sm->memorizedSpells.begin(); ms != sm->memorizedSpells.end();) {
 		if (resRef != (*ms)->SpellResRef) {
 			++ms;
@@ -368,6 +389,19 @@ void Spellbook::RemoveMemorization(Holder<CRESpellMemorization> sm, const ResRef
 		}
 		ms = sm->memorizedSpells.erase(ms);
 	}
+	if (sm->memorizedSpells.size() != previousSize) MemorizationChanged();
+}
+
+bool Spellbook::RemoveBonusMemorizations(unsigned int type, unsigned int level, ieDword bonus)
+{
+	auto* page = GetSpellMemorization(type, level);
+	size_t count = page->SlotCountWithBonus - page->SlotCount;
+	if (!count || page->SlotCount >= page->memorizedSpells.size()) return false;
+	count = std::min(count, page->memorizedSpells.size());
+	if (bonus) count = std::min<size_t>(count, bonus);
+	page->memorizedSpells.resize(page->memorizedSpells.size() - count);
+	MemorizationChanged();
+	return true;
 }
 
 //removes one instance of spell (from creknownspell)
@@ -758,7 +792,7 @@ bool Spellbook::MemorizeSpell(Holder<CREKnownSpell> spell, bool usable)
 	memSpl->Flags = usable ? 1 : 0;
 
 	sm->memorizedSpells.push_back(std::move(memSpl));
-	ClearSpellInfo();
+	MemorizationChanged();
 	return true;
 }
 
@@ -769,7 +803,7 @@ bool Spellbook::UnmemorizeSpell(const CREMemorizedSpell* spell)
 			for (auto s = spellMemo->memorizedSpells.begin(); s != spellMemo->memorizedSpells.end(); ++s) {
 				if (s->get() == spell) {
 					spellMemo->memorizedSpells.erase(s);
-					ClearSpellInfo();
+					MemorizationChanged();
 					return true;
 				}
 			}
@@ -797,11 +831,11 @@ bool Spellbook::UnmemorizeSpell(const ResRef& spellRef, bool deplete, uint8_t fl
 				}
 
 				if (deplete) {
-					(*s)->Flags = 0;
+					DepleteSpell(s->get());
 				} else {
 					sm->memorizedSpells.erase(s);
+					MemorizationChanged();
 				}
-				ClearSpellInfo();
 				return true;
 			}
 		}
@@ -840,6 +874,11 @@ CREMemorizedSpell* Spellbook::FindUnchargedSpell(int type, int level) const
 void Spellbook::CreateSorcererMemory(int type)
 {
 	for (auto spellMemo : spells[type]) {
+		// The original caster owns the layout of a projected sorcerer page.
+		if (auto source = spellMemo->projectionSource.lock()) {
+			for (const auto& memorized : source->memorizedSpells) ChargeSpell(memorized.get());
+			continue;
+		}
 		spellMemo->memorizedSpells.clear();
 		for (const auto& ck : spellMemo->knownSpells) {
 			size_t cnt = spellMemo->SlotCountWithBonus;
@@ -848,6 +887,7 @@ void Spellbook::CreateSorcererMemory(int type)
 			}
 		}
 	}
+	MemorizationChanged();
 }
 
 void Spellbook::ChargeAllSpells()
@@ -893,6 +933,9 @@ bool Spellbook::DepleteSpell(int type)
 
 void Spellbook::DepleteLevel(Holder<CRESpellMemorization> sm, const ResRef& except) const
 {
+	// An excluded spell may still spend the original sorcerer's shared level charge.
+	if (auto source = sm->projectionSource.lock()) sm = std::move(source);
+
 	ResRef last;
 
 	for (const auto& cms : sm->memorizedSpells) {
@@ -914,7 +957,7 @@ bool Spellbook::DepleteSpell(int type, unsigned int page, unsigned int slot)
 	if (spells[type].size() <= page) {
 		return false;
 	}
-	auto sm = spells[page][type];
+	auto sm = spells[type][page];
 	if (sm->memorizedSpells.size() <= slot) {
 		return false;
 	}
@@ -931,7 +974,7 @@ bool Spellbook::DepleteSpell(int type, unsigned int page, unsigned int slot)
 bool Spellbook::ChargeSpell(CREMemorizedSpell* spl)
 {
 	spl->Flags = 1;
-	ClearSpellInfo();
+	InvalidateSharedCharges();
 	return true;
 }
 
@@ -951,7 +994,7 @@ bool Spellbook::DepleteSpell(CREMemorizedSpell* spl)
 {
 	if (spl->Flags) {
 		spl->Flags = 0;
-		ClearSpellInfo();
+		InvalidateSharedCharges();
 		return true;
 	}
 	return false;
@@ -960,13 +1003,32 @@ bool Spellbook::DepleteSpell(CREMemorizedSpell* spl)
 void Spellbook::ClearSpellInfo()
 {
 	spellinfo.clear();
+	customSpellInfo = false;
+	if (consumption) spellInfoRevision = consumption->charges;
+}
+
+void Spellbook::InvalidateSharedCharges()
+{
+	if (consumption) ++consumption->charges;
+	ClearSpellInfo();
+}
+
+void Spellbook::MemorizationChanged()
+{
+	if (consumption && !projectionBook) ++consumption->layout;
+	ClearSpellInfo();
+}
+
+void Spellbook::EnsureSpellInfo()
+{
+	if (spellinfo.empty() || (!customSpellInfo && consumption && spellInfoRevision != consumption->charges)) {
+		GenerateSpellInfo();
+	}
 }
 
 bool Spellbook::GetSpellInfo(SpellExtHeader& array, int type, int startindex)
 {
-	if (spellinfo.empty()) {
-		GenerateSpellInfo();
-	}
+	EnsureSpellInfo();
 	for (const auto& extHeader : spellinfo) {
 		if (!(type & (1 << extHeader->type))) {
 			continue;
@@ -985,11 +1047,8 @@ bool Spellbook::GetSpellInfo(SpellExtHeader& array, int type, int startindex)
 // for example type==1 lists the number of different mage spells
 unsigned int Spellbook::GetSpellInfoSize(int type)
 {
+	EnsureSpellInfo();
 	size_t i = spellinfo.size();
-	if (!i) {
-		GenerateSpellInfo();
-		i = spellinfo.size();
-	}
 	if (!type) {
 		return (unsigned int) i;
 	}
@@ -1005,9 +1064,7 @@ unsigned int Spellbook::GetSpellInfoSize(int type)
 //type = 0 means any type
 int Spellbook::FindSpellInfo(SpellExtHeader& array, const ResRef& spellName, unsigned int type)
 {
-	if (spellinfo.empty()) {
-		GenerateSpellInfo();
-	}
+	EnsureSpellInfo();
 	int offset = 0;
 	for (unsigned int i = 0; i < spellinfo.size(); i++) {
 		// take the offset into account, since we need per-type indices
@@ -1082,6 +1139,7 @@ void Spellbook::AddSpellInfo(unsigned int sm_level, unsigned int sm_type, const 
 void Spellbook::SetCustomSpellInfo(const std::vector<ResRef>& data, const ResRef& spell, int type)
 {
 	ClearSpellInfo();
+	customSpellInfo = true;
 	if (!data.empty()) {
 		for (const auto& datum : data) {
 			AddSpellInfo(0, 0, datum, -1);
