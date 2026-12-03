@@ -80,7 +80,7 @@ void Globals::Init(bool clear)
 
 	int extendedIndex = -1;
 	PluginHolder<SymbolMgr> extendedTable;
-	if (core->config.GameType == "bg2" && core->GetDictionary().Get("EE spell opcodes in classic BG2", 0)) {
+	if (core->config.GameType == "bg2") {
 		extendedIndex = core->LoadSymbol("eeeffect");
 		if (extendedIndex >= 0) extendedTable = core->GetSymbol(extendedIndex);
 	}
