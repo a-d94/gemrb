@@ -1534,7 +1534,7 @@ bool Game::PartyOverflow() const
 
 bool Game::AnyPCInCombat() const
 {
-	return CombatCounter || (PartyAttack && core->GetDictionary().Get("Detect combat from hostile actions", 0));
+	return CombatCounter || PartyAttack;
 }
 
 //returns true if the protagonist (or the whole party died)
@@ -1604,8 +1604,6 @@ void Game::UpdateScripts()
 	// The global script `Update()` above neither steps actors nor reads results, and running
 	// after it gives the workers a little more time to publish.
 	PathFinderScheduler::DrainCompletedPathsEarly();
-
-	if (!core->GetDictionary().Get("Detect combat from hostile actions", 0)) PartyAttack = false;
 
 	for (size_t idx = 0; idx < Maps.size(); idx++) {
 		Maps[idx]->UpdateScripts();

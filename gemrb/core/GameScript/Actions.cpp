@@ -647,9 +647,6 @@ void GameScript::TeleportParty(Scriptable* /*Sender*/, Holder<Action> parameters
 {
 	const Game* game = core->GetGame();
 	game->MovePCs(parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter);
-	if (!core->GetDictionary().Get("Familiars follow all Player1 teleports", 0)) {
-		game->MoveFamiliars(parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter);
-	}
 }
 
 //5 is the ToB value, but it might be useful to have multiple expansions
@@ -664,11 +661,7 @@ void GameScript::MoveToExpansion(Scriptable* Sender, Holder<Action> parameters)
 //add some animation effects too?
 void GameScript::ExitPocketPlane(Scriptable* /*Sender*/, Holder<Action> /*parameters*/)
 {
-	Point pos;
-	ResRef area;
-
 	Game* game = core->GetGame();
-	const bool followAllTeleports = core->GetDictionary().Get("Familiars follow all Player1 teleports", 0);
 	int cnt = game->GetPartySize(false);
 	for (int i = 0; i < cnt; i++) {
 		Actor* act = game->GetPC(i, false);
@@ -682,16 +675,9 @@ void GameScript::ExitPocketPlane(Scriptable* /*Sender*/, Holder<Action> /*parame
 				gle = game->GetPlaneLocationEntry(i);
 			}
 
-			// save player1 location for familiar movement
-			if (!i && !followAllTeleports) {
-				pos = gle->Pos;
-				area = gle->AreaResRef;
-			}
 			MoveBetweenAreasCore(act, gle->AreaResRef, gle->Pos, -1, true);
 		}
 	}
-
-	if (!followAllTeleports) game->MoveFamiliars(area, pos, -1);
 
 	// don't clear locations!
 }
@@ -3207,11 +3193,6 @@ void GameScript::ForceLeaveAreaLUA(Scriptable* Sender, Holder<Action> parameters
 	}
 	if (actor->Persistent() || !CreateMovementEffect(actor, parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter)) {
 		MoveBetweenAreasCore(actor, parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter, true);
-
-		const Actor* protagonist = core->GetGame()->GetPC(0, false);
-		if (actor == protagonist && !core->GetDictionary().Get("Familiars follow all Player1 teleports", 0)) {
-			core->GetGame()->MoveFamiliars(parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter);
-		}
 	}
 }
 
@@ -3227,11 +3208,6 @@ void GameScript::LeaveAreaLUA(Scriptable* Sender, Holder<Action> parameters)
 	}
 	if (actor->Persistent() || !CreateMovementEffect(actor, parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter)) {
 		MoveBetweenAreasCore(actor, parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter, true);
-
-		const Actor* protagonist = core->GetGame()->GetPC(0, false);
-		if (actor == protagonist && !core->GetDictionary().Get("Familiars follow all Player1 teleports", 0)) {
-			core->GetGame()->MoveFamiliars(parameters->resref0Parameter, parameters->pointParameter, parameters->int0Parameter);
-		}
 	}
 }
 
@@ -4886,7 +4862,6 @@ void GameScript::ExpansionEndCredits(Scriptable* Sender, Holder<Action> paramete
 		Point dest(275, 235);
 		const Game* game = core->GetGame();
 		game->MovePCs(area, dest, -1);
-		if (!core->GetDictionary().Get("Familiars follow all Player1 teleports", 0)) game->MoveFamiliars(area, dest, -1);
 	}
 }
 

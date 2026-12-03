@@ -559,12 +559,9 @@ private:
 	ieDword InTrap = 0;
 
 	char AttackStance = 0;
-	std::unique_ptr<Projectile> attackProjectile;
 	AttackType performingAttack = ATTACK_NONE;
 	ieDword pendingAttackTarget = 0;
 	void FinishAttack();
-	void NotifyAttack(Actor* target);
-	void ResolveAttack(Actor* target, bool leftHand, int tohit, int damageBonus, int criticalBonus);
 	bool secondround = false; // true every second round of attack
 	int attacksperround = 0;
 

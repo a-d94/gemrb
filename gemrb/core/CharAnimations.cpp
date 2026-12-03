@@ -61,7 +61,6 @@ CharAnimations::AvatarTableLoader::AvatarTableLoader() noexcept
 	TableMgr::index_t AvatarsCount = Avatars->GetRowCount();
 	table.resize(AvatarsCount);
 	const DataFileMgr* resdata = core->GetResDataINI();
-	const bool indoorBatCircle = core->GetDictionary().Get("Indoor bats use a selection circle", 0);
 	for (TableMgr::index_t i = 0; i < AvatarsCount; ++i) {
 		table[i].AnimID = strtounsigned<unsigned int>(Avatars->GetRowName(i).c_str());
 		table[i].Prefixes[0] = Avatars->QueryField(i, AV_PREFIX1);
@@ -70,7 +69,7 @@ CharAnimations::AvatarTableLoader::AvatarTableLoader() noexcept
 		table[i].Prefixes[3] = Avatars->QueryField(i, AV_PREFIX4);
 		table[i].AnimationType = Avatars->QueryFieldUnsigned<ieByte>(i, AV_ANIMTYPE);
 		table[i].CircleSize = Avatars->QueryFieldUnsigned<ieByte>(i, AV_CIRCLESIZE);
-		if (indoorBatCircle && table[i].AnimID == 0xc000 && table[i].Prefixes[0] == "ABAT" && !table[i].CircleSize) {
+		if (table[i].AnimID == 0xc000 && table[i].Prefixes[0] == "ABAT" && !table[i].CircleSize) {
 			table[i].CircleSize = 1;
 		}
 		table[i].PaletteType = Avatars->QueryField(i, AV_USE_PALETTE);

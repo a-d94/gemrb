@@ -1305,7 +1305,7 @@ int Scriptable::CastSpellPoint(const Point& target, bool deplete, bool instant, 
 		return -1;
 	}
 
-	if (instant && actor && core->GetDictionary().Get("Instant spells break invisibility", 0)) {
+	if (instant && actor) {
 		actor->CureInvisibility();
 	}
 
@@ -1352,7 +1352,7 @@ int Scriptable::CastSpell(Scriptable* target, bool deplete, bool instant, bool n
 		return -1;
 	}
 
-	if (instant && actor && target != this && core->GetDictionary().Get("Instant spells break invisibility", 0)) {
+	if (instant && actor && target != this) {
 		actor->CureInvisibility();
 	}
 

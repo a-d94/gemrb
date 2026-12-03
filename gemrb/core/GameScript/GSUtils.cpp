@@ -1116,7 +1116,7 @@ void BeginDialog(Scriptable* Sender, const Holder<Action> parameters, int Flags)
 	ScriptDebugLog(DebugMode::VARIABLES, "BeginDialog core");
 
 	int targetFlags = GA_NO_DEAD;
-	if (!(Flags & BD_PLAYER_INITIATED) && core->GetDictionary().Get("Scripted dialogue can target invisible actors", 0)) {
+	if (!(Flags & BD_PLAYER_INITIATED)) {
 		targetFlags |= GA_DETECT;
 	}
 	tar = GetStoredActorFromObject(Sender, parameters, targetFlags);
@@ -1173,8 +1173,7 @@ void BeginDialog(Scriptable* Sender, const Holder<Action> parameters, int Flags)
 		else if (speaker != protagonist && target->InParty)
 			swap = true;
 		else if (speaker != target && !speaker->InParty && !(Flags & BD_PLAYER_INITIATED) &&
-			 target->GetStat(IE_EA) <= EA_CONTROLLABLE &&
-			 core->GetDictionary().Get("Controlled clones can answer scripted dialogue", 0)) {
+			 target->GetStat(IE_EA) <= EA_CONTROLLABLE) {
 			const auto puppetType = target->GetStat(IE_PUPPETMASTERTYPE);
 			swap = puppetType == 2 || puppetType == 3; // projected image or simulacrum
 		}
@@ -1425,7 +1424,7 @@ void MoveBetweenAreasCore(Actor* actor, const ResRef& area, const Point& positio
 	}
 	// should this perhaps be a 'selected' check or similar instead?
 	if (actor->InParty) {
-		if (core->GetDictionary().Get("Familiars follow all Player1 teleports", 0) && actor == game->GetPC(0, false)) {
+		if (actor == game->GetPC(0, false)) {
 			game->MoveFamiliars(actor->AreaName, actor->Pos, face);
 		}
 		GameControl* gc = core->GetGameControl();
@@ -1445,16 +1444,18 @@ void MoveToObjectCore(Scriptable* Sender, Holder<Action> parameters, ieDword fla
 	}
 	const Scriptable* target = GetStoredActorFromObject(Sender, parameters);
 	if (!target) {
+		actor->UseExit(0);
 		Sender->ReleaseCurrentAction();
 		return;
 	}
 	const Map* myarea = Sender->GetCurrentArea();
 	const Map* hisarea = target->GetCurrentArea();
-	const bool crossing = hisarea && hisarea != myarea && core->GetDictionary().Get("Scripted pursuit across areas", 0);
+	const bool crossing = hisarea && hisarea != myarea;
 	if (crossing) {
 		target = actor->GetBase(IE_EA) != EA_FAMILIAR && myarea ? myarea->GetTileMap()->GetTravelTo(hisarea->GetScriptRef()) : nullptr;
 
 		if (!target) {
+			actor->UseExit(0);
 			Log(WARNING, "GameScript", "MoveToObject failed to find an exit");
 			Sender->ReleaseCurrentAction();
 			return;
@@ -2718,10 +2719,6 @@ void MoveGlobalObjectCore(Scriptable* Sender, const Holder<Action> parameters, i
 
 	if (actor->Persistent() || !CreateMovementEffect(actor, map->GetScriptRef(), dest, 0)) {
 		MoveBetweenAreasCore(actor, map->GetScriptRef(), dest, -1, true);
-		const Actor* protagonist = core->GetGame()->GetPC(0, false);
-		if (actor == protagonist && !core->GetDictionary().Get("Familiars follow all Player1 teleports", 0)) {
-			core->GetGame()->MoveFamiliars(map->GetScriptRef(), dest, -1);
-		}
 	}
 }
 

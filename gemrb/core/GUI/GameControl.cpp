@@ -1343,11 +1343,7 @@ bool GameControl::OnMouseOver(const MouseEvent& /*me*/)
 	if (lastActor && lastActor->Modified[IE_EA] >= EA_CONTROLLED) {
 		auto hoverFlags = targetTypes;
 		if (targetMode == TargetMode::None && lastActor->GetStat(IE_EA) == EA_CONTROLLED) {
-			const auto& gameType = core->config.GameType;
-			const bool wizardEye = (gameType == "bg2" || gameType == "bg2ee") && lastActor->GetStat(IE_CLASS) == wizardEyeClass;
-			if (wizardEye || core->GetDictionary().Get("Select invisible controlled creatures", 0)) {
-				hoverFlags &= ~GA_NO_HIDDEN;
-			}
+			hoverFlags &= ~GA_NO_HIDDEN;
 		}
 		if (!lastActor->ValidTarget(hoverFlags) || !area->IsVisible(gameMousePos)) {
 			lastActor = nullptr;
@@ -1829,7 +1825,6 @@ void GameControl::TryToAttack(Actor* source, const Actor* tgt) const
 	if (source->GetStat(IE_SEX) == SEX_ILLUSION) {
 		const auto& gameType = core->config.GameType;
 		if ((gameType != "bg2" && gameType != "bg2ee") ||
-		    !core->GetDictionary().Get("BG2 illusions can attack", 0) ||
 		    source->GetStat(IE_CLASS) == wizardEyeClass) return;
 	}
 	source->CommandActor(GenerateActionDirect("NIDSpecial3()", tgt));
@@ -2012,11 +2007,8 @@ void GameControl::TryToTalk(Actor* source, const Actor* tgt) const
 	//(non interactive demo)
 	//i found no fitting action which would emulate this kind of
 	// dialog initiation
-	if (core->GetDictionary().Get("Talking breaks invisibility", 0)) {
-		source->ResetState();
-	} else {
-		source->SetModal(Modal::None);
-	}
+	source->CureInvisibility();
+	source->SetModal(Modal::None);
 	dialoghandler->SetTarget(tgt); //this is a hack, but not so deadly
 	source->CommandActor(GenerateActionDirect("NIDSpecial1()", tgt));
 }

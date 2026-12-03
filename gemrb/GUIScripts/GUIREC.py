@@ -294,8 +294,6 @@ def GetClassTitles (pc,LevelDiff):
 	Multi = GUICommon.IsMultiClassed (pc, 1)
 	XP = GemRB.GetPlayerStat (pc, IE_XP)
 	LevelDrain = GS (pc, IE_LEVELDRAIN)
-	EffectiveLevels = bool (LevelDrain and GemRB.GetVar ("Level drain suppresses class abilities"))
-	DisplayedDrain = 0 if EffectiveLevels else LevelDrain
 
 	if GS (pc, IE_STATE_ID) & STATE_DEAD:
 		stats.append ( (11829,1,'c') ) # DEAD
@@ -316,7 +314,7 @@ def GetClassTitles (pc,LevelDiff):
 			else:
 				ClassTitle = CommonTables.ClassText.GetValue (Class, "MIXED", GTV_REF)
 			GemRB.SetToken ("CLASS", ClassTitle)
-			GemRB.SetToken ("LEVEL", str (Levels[i] + LevelDiff[i] - DisplayedDrain // Multi[0]))
+			GemRB.SetToken ("LEVEL", str (Levels[i] + LevelDiff[i]))
 			GemRB.SetToken ("EXPERIENCE", str (XP // Multi[0]) )
 			if LevelDrain:
 				stats.append ( (GemRB.GetString (19720),1,'d') )
@@ -347,7 +345,7 @@ def GetClassTitles (pc,LevelDiff):
 		else:
 			ClassTitle = CommonTables.ClassText.GetValue (Class, "MIXED", GTV_REF)
 		GemRB.SetToken ("CLASS", ClassTitle)
-		GemRB.SetToken ("LEVEL", str (Levels[0] - DisplayedDrain))
+		GemRB.SetToken ("LEVEL", str (Levels[0]))
 		XP2 = GemRB.GetPlayerStat (pc, IE_XP)
 		GemRB.SetToken ("EXPERIENCE", str (XP2) )
 		if LevelDrain:
@@ -376,7 +374,7 @@ def GetClassTitles (pc,LevelDiff):
 
 		# inactive until the new class SURPASSES the former
 		ActiveLevel = Levels[0]
-		if EffectiveLevels:
+		if LevelDrain:
 			ActiveLevel = GemRB.GetPlayerStat (pc, IE_LEVEL2 if Swapped else IE_LEVEL, 1) + LevelDiff[0]
 		if ActiveLevel <= Levels[1]:
 			# inactive
@@ -387,7 +385,7 @@ def GetClassTitles (pc,LevelDiff):
 	else: # single classed
 		print("\tSingle classed")
 		Level = GemRB.GetPlayerStat (pc, IE_LEVEL) + LevelDiff[0]
-		GemRB.SetToken ("LEVEL", str (Level - DisplayedDrain))
+		GemRB.SetToken ("LEVEL", str (Level))
 		GemRB.SetToken ("EXPERIENCE", str (XP) )
 		if LevelDrain:
 			stats.append ( (19720,1,'c') )

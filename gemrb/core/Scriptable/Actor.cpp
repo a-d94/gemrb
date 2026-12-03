@@ -168,7 +168,7 @@ static const int booksiwd2[ISCLASSES] = { -1, IE_IWD2_SPELL_WIZARD, -1, -1,
 static std::vector<ActionButtonRow> GUIBTDefaults; // qslots per-class rows
 static std::vector<ActionButtonRow2> OtherGUIButtons;
 ActionButtonRow DefaultButtons = { ACT_TALK, ACT_WEAPON1, ACT_WEAPON2,
-				   ACT_QSPELL1, ACT_QSPELL2, ACT_QSPELL3, ACT_CAST, ACT_USE, ACT_QSLOT1, ACT_QSLOT2,
+				   ACT_WEAPON3, ACT_WEAPON4, ACT_QSPELL1, ACT_CAST, ACT_USE, ACT_QSLOT1, ACT_QSLOT2,
 				   ACT_QSLOT3, ACT_INNATE };
 
 static void InitActorTables();
@@ -428,12 +428,11 @@ void Actor::SetAnimationID(stat_t animID)
 		Log(MESSAGE, "Actor", "No moverate.2da found for animation {:#x}; using fallback speed.", animID);
 	}
 	if (row == TableMgr::npos) {
-		if (core->GetDictionary().Get("Fixed movement rate for unlisted animations", 0)) {
-			SetBase(IE_MOVEMENTRATE, 10);
-		} else if (const auto* anim = anims->GetAnimation(IE_ANI_WALK, S)) {
+		if (const auto* anim = anims->GetAnimation(IE_ANI_WALK, S)) {
 			SetBase(IE_MOVEMENTRATE, anim->at(0)->GetFrameCount());
 		} else {
-			Log(WARNING, "Actor", "Unable to determine movement rate for animation {:#x}!", animID);
+			Log(WARNING, "Actor", "Unable to determine movement rate for animation {:#x}; using 10.", animID);
+			SetBase(IE_MOVEMENTRATE, 10);
 		}
 	}
 
@@ -1896,12 +1895,6 @@ static void InitActorTables()
 		}
 	}
 
-	if (core->GetDictionary().Get("Weapon-focused default action bar", 0)) {
-		DefaultButtons[3] = ACT_WEAPON3;
-		DefaultButtons[4] = ACT_WEAPON4;
-		DefaultButtons[5] = ACT_QSPELL1;
-	}
-
 	tm = gamedata->LoadTable("qslots");
 	GUIBTDefaults.resize(classcount + 1);
 
@@ -2851,8 +2844,7 @@ void Actor::RefreshEffects(bool first, const stats_t& previous)
 
 	//move this further down if needed
 	PrevStats = nullptr;
-	const bool classDrain = !third && (Modified[IE_LEVELDRAIN] || previous[IE_LEVELDRAIN] || appliedClassLevelDrain) &&
-				core->GetDictionary().Get("Level drain suppresses class abilities", 0);
+	const bool classDrain = !third && (Modified[IE_LEVELDRAIN] || previous[IE_LEVELDRAIN] || appliedClassLevelDrain);
 	if (classDrain) {
 		UpdateLevelDrainClabs();
 	}
@@ -4399,9 +4391,8 @@ static void NotifyHostileCombat(const Actor* attacker, const Actor* target)
 {
 	const auto attackerEA = attacker->GetStat(IE_EA);
 	const auto targetEA = target->GetStat(IE_EA);
-	if (((attackerEA <= EA_CONTROLLABLE && targetEA > EA_GOODCUTOFF) ||
-	     (targetEA <= EA_CONTROLLABLE && attackerEA >= EA_EVILCUTOFF)) &&
-	    core->GetDictionary().Get("Detect combat from hostile actions", 0)) {
+	if ((attackerEA <= EA_CONTROLLABLE && targetEA > EA_GOODCUTOFF) ||
+	    (targetEA <= EA_CONTROLLABLE && attackerEA >= EA_EVILCUTOFF)) {
 		core->GetGame()->PartyAttack = true;
 	}
 }
@@ -5359,8 +5350,7 @@ static int GetIWD2BoonBonus(const Actor* act)
 ieDword Actor::GetBaseCasterLevel(int spelltype, int flags) const
 {
 	int level = 0;
-	const bool drained = !third && Modified[IE_LEVELDRAIN] &&
-			     core->GetDictionary().Get("Level drain suppresses class abilities", 0);
+	const bool drained = !third && Modified[IE_LEVELDRAIN];
 	const auto casterLevel = [&](ieDword isClass) {
 		const auto slot = GetClassLevelId(isClass);
 		if (!slot) return stat_t(0);
@@ -5972,7 +5962,7 @@ void Actor::SetPersistent(int partyslot)
 	for (int i = 0; i < 4; i++) {
 		SetupQuickSlot(i + ACT_WEAPON1, Inventory::GetWeaponSlot(i), 0);
 	}
-	if (core->GetDictionary().Get("Weapon-focused default action bar", 0)) ReinitQuickSlots();
+	ReinitQuickSlots();
 }
 
 void Actor::DestroySelf()
@@ -7619,8 +7609,6 @@ void Actor::PerformAttack(ieDword gameTime)
 	}
 
 	if (target->IsInvisibleTo(this) || (target->GetSafeStat(IE_STATE_ID) & STATE_DEAD)) return;
-	const bool rollOnImpact = core->GetDictionary().Get("Roll attacks at the impact frame", 0);
-	if (!rollOnImpact) NotifyAttack(target);
 
 	Log(COMBAT, "Actor", "Performattack for {}, target is: {}", fmt::WideToChar { GetShortName() }, fmt::WideToChar { target->GetShortName() });
 
@@ -7649,7 +7637,6 @@ void Actor::PerformAttack(ieDword gameTime)
 	if (!GetCombatDetails(tohit, usedLeftHand, DamageBonus, speed, CriticalBonus, style, target)) {
 		return;
 	}
-	if (!rollOnImpact && PCStats) PCStats->RegisterFavourite(wi.item->Name, Favourite::Weapon);
 
 	//if this is the first call of the round, we need to update next attack
 	if (Timers.nextAttack == 0) {
@@ -7684,19 +7671,14 @@ void Actor::PerformAttack(ieDword gameTime)
 	Timers.nextAttack += core->Time.round_size / attacksperround;
 	Timers.lastAttack = gameTime;
 
-	if (rollOnImpact) {
-		performingAttack = usedLeftHand ? ATTACK_OFFH : ATTACK_MAIN;
-		pendingAttackTarget = target->GetGlobalID();
-	} else {
-		ResolveAttack(target, usedLeftHand, tohit, DamageBonus, CriticalBonus);
-	}
+	performingAttack = usedLeftHand ? ATTACK_OFFH : ATTACK_MAIN;
+	pendingAttackTarget = target->GetGlobalID();
 }
 
 void Actor::CancelPendingAttack()
 {
 	performingAttack = ATTACK_NONE;
 	pendingAttackTarget = 0;
-	attackProjectile.reset();
 }
 
 void Actor::FinishAttack()
@@ -7717,24 +7699,13 @@ void Actor::FinishAttack()
 	int tohit, DamageBonus, CriticalBonus, speed, style;
 	if (!hittingheader || !GetCombatDetails(tohit, usedLeftHand, DamageBonus, speed, CriticalBonus, style, target)) return;
 
-	NotifyAttack(target);
-	if (PCStats) PCStats->RegisterFavourite(wi.item->Name, Favourite::Weapon);
-	ResolveAttack(target, usedLeftHand, tohit, DamageBonus, CriticalBonus);
-}
-
-void Actor::NotifyAttack(Actor* target)
-{
 	if (!InParty && target->IsInExtendedParty()) core->GetGame()->PartyAttack = true;
 	target->AttackedBy(this);
 	if (GetStat(IE_STATE_ID) & STATE_BERSERK) BaseStats[IE_CHECKFORBERSERK] = 3;
-}
+	if (PCStats) PCStats->RegisterFavourite(wi.item->Name, Favourite::Weapon);
 
-void Actor::ResolveAttack(Actor* target, bool usedLeftHand, int tohit, int DamageBonus, int CriticalBonus)
-{
 	static int attackRollDiceSides = gamedata->GetMiscRule("ATTACK_ROLL_DICE_SIDES");
 	static EffectRef fx_puppetmarker_ref = { "PuppetMarker", -1 };
-	const WeaponInfo& wi = weaponInfo[usedLeftHand];
-	const ITMExtHeader* hittingheader = wi.extHeader;
 
 	std::string buffer;
 
@@ -7916,7 +7887,7 @@ void Actor::ResolveAttack(Actor* target, bool usedLeftHand, int tohit, int Damag
 		buffer.append("[Hit]");
 		Log(COMBAT, "Attack", "{}", buffer);
 	}
-	if (damage != 0 || !core->GetDictionary().Get("Weapon effects require damage", 0)) {
+	if (damage != 0) {
 		UseItem(wi.slot, wi.wflags & WEAPON_RANGED ? -2 : -1, target, (critical ? UI_CRITICAL : 0) | UI_NOAURA, damage);
 	}
 	ResetState();
@@ -8174,16 +8145,10 @@ void Actor::UpdateActorState()
 	}
 
 	const auto& anim = currentStance.anim;
-	if (performingAttack != ATTACK_NONE || attackProjectile) {
+	if (performingAttack != ATTACK_NONE) {
 		const unsigned int frameCount = anim.empty() ? 9 : anim[0].first->GetFrameCount();
 		const unsigned int currentFrame = anim.empty() ? 8 : anim[0].first->GetCurrentFrameIndex();
-		const unsigned int impactFrame = frameCount > 8 ? 8 : frameCount / 2;
-		if (performingAttack != ATTACK_NONE) {
-			if (currentFrame >= impactFrame) FinishAttack();
-		} else if (currentFrame == impactFrame) {
-			// A resolved swing survives a target change, but not ClearActions.
-			GetCurrentArea()->AddProjectile(std::move(attackProjectile), Pos, objects.LastTargetPersistent, false);
-		}
+		if (currentFrame >= (frameCount > 8 ? 8 : frameCount / 2)) FinishAttack();
 	}
 
 	if (anim.empty()) {
@@ -9354,7 +9319,7 @@ void Actor::GetActionButtonRow(ActionButtonRow& ar)
 	const bool needsButtons = !PCStats || PCStats->QSlots[0] == 0xff;
 	CreateStats();
 	InitButtons(GetActiveClass(), false);
-	if (needsButtons && core->GetDictionary().Get("Weapon-focused default action bar", 0)) {
+	if (needsButtons) {
 		for (int i = 0; i < 4; ++i) {
 			if (PCStats->QuickWeaponSlots[i] == 0xffff) SetupQuickSlot(i + ACT_WEAPON1, Inventory::GetWeaponSlot(i), 0);
 		}
@@ -10184,11 +10149,7 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		if (flags & UI_CRITICAL && CFGCache.critHitShake && pm) {
 			pro->Shake = 10;
 		}
-		if (core->GetDictionary().Get("Roll attacks at the impact frame", 0)) {
-			GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);
-		} else {
-			attackProjectile = std::move(pro);
-		}
+		GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);
 	} else { // launch it now as we are not attacking
 		SetOrientation(Pos, target->Pos, false);
 		GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);
@@ -10727,8 +10688,7 @@ bool Actor::HasFeat(Feat feat) const
 
 ieDword Actor::ImmuneToProjectile(ieDword projectile) const
 {
-	if (projectile && Modified[IE_DONOTJUMP] == DNJ_BIRD &&
-	    core->GetDictionary().Get("Birds ignore projectile effects", 0)) {
+	if (projectile && Modified[IE_DONOTJUMP] == DNJ_BIRD) {
 		return 1;
 	}
 	if (projectile >= projectileImmunity.size()) {

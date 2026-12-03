@@ -350,7 +350,7 @@ unsigned int Spell::GetCastingDistance(Scriptable* Sender) const
 	if (seh->Target == TARGET_DEAD) {
 		return 0x7fffffff;
 	}
-	if ((Flags & SF_NO_LOS) && core->GetDictionary().Get("No-LOS spells can exceed visual range", 0)) {
+	if (Flags & SF_NO_LOS) {
 		return seh->Range;
 	}
 	return std::min(static_cast<unsigned int>(seh->Range), limit);

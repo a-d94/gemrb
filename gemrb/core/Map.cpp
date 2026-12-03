@@ -460,8 +460,7 @@ void Map::UpdateScripts()
 	// to work ok anyway in my testing - if you change it you probably
 	// also want to change the actor updating code below so it doesn't
 	// add new actions while we are trying to get rid of the area!)
-	if (!has_pcs && !(MasterArea && !actors.empty()) &&
-	    (!core->GetDictionary().Get("Scripted pursuit across areas", 0) || CanFree())) {
+	if (!has_pcs && !(MasterArea && !actors.empty()) && CanFree()) {
 		return;
 	}
 
@@ -1608,7 +1607,7 @@ void Map::UpdateProjectiles()
 	// Bound same-update spell chains. Anything left resumes through the normal queue.
 	unsigned int nestedBudget = 1024;
 	std::list<std::unique_ptr<Projectile>> updatedNested;
-	updatingProjectiles = core->GetDictionary().Get("Resolve instant projectiles in cast order", 0);
+	updatingProjectiles = true;
 	for (auto it = projectiles.begin(); it != projectiles.end();) {
 		(*it)->Update();
 		if ((*it)->IsStillIntact()) {
@@ -2499,8 +2498,8 @@ void Map::SortQueues()
 // adding projectile in order, based on its height parameter
 Projectile* Map::AddProjectile(std::unique_ptr<Projectile> pro)
 {
-	const bool castOrder = core->GetDictionary().Get("Resolve instant projectiles in cast order", 0);
-	if (castOrder && updatingProjectiles && !pro->Speed && !pro->Extension) {
+	const bool instant = !pro->Speed && !pro->Extension;
+	if (updatingProjectiles && instant) {
 		nestedInstantProjectiles.push_back(std::move(pro));
 		return nestedInstantProjectiles.back().get();
 	}
@@ -2509,7 +2508,7 @@ Projectile* Map::AddProjectile(std::unique_ptr<Projectile> pro)
 	proIterator iter;
 	for (iter = projectiles.begin(); iter != projectiles.end(); iter++) {
 		const int otherHeight = (*iter)->GetHeight();
-		if (otherHeight > height || (!castOrder && !pro->QueueInCastOrder && otherHeight == height)) break;
+		if (otherHeight > height || (!instant && !pro->QueueInCastOrder && otherHeight == height)) break;
 	}
 	return projectiles.insert(iter, std::move(pro))->get();
 }
@@ -2637,7 +2636,6 @@ void Map::RemoveActor(Actor* actor)
 // Returns true when the area can be unloaded without interrupting pursuit.
 bool Map::CanFree() const
 {
-	const bool pursueAcrossAreas = core->GetDictionary().Get("Scripted pursuit across areas", 0);
 	for (const auto& actor : actors) {
 		if (actor->IsInExtendedParty()) {
 			return false;
@@ -2654,9 +2652,7 @@ bool Map::CanFree() const
 			// limit to situations where pcs are targets, so to not delay area unloading too much
 			// fixes initial trademeet animal attack spamming other areas after travel
 			// CurrentActionTarget is not set for all action invocations, but so far this is good enough
-			const Actor* target = pursueAcrossAreas
-						      ? core->GetGame()->GetActorByGlobalID(actor->CurrentActionTarget)
-						      : GetActorByGlobalID(actor->CurrentActionTarget);
+			const Actor* target = core->GetGame()->GetActorByGlobalID(actor->CurrentActionTarget);
 			if (target && target->InParty) return false;
 		}
 

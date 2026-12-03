@@ -894,8 +894,7 @@ static inline void HandleBonus(Actor* target, int stat, int mod, int mode)
 
 static int MainStatEffectResult(const Effect* fx)
 {
-	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE && fx->TimingMode != FX_DURATION_INSTANT_PERMANENT &&
-	    core->GetDictionary().Get("Additive bonuses stack with set ability scores", 0)) {
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE && fx->TimingMode != FX_DURATION_INSTANT_PERMANENT) {
 		return FX_INSERT;
 	}
 	return FX_PERMANENT;
@@ -1420,7 +1419,7 @@ int fx_damage(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	}
 
 	const auto result = target->Damage(fx->Parameter1, damagetype, caster, modtype, fx->IsVariable, fx->SavingThrowType, fx->IsVariable);
-	if (result.hitMirrorImage && core->GetDictionary().Get("Mirror images block follow-up effects", 0)) return FX_ABORT;
+	if (result.hitMirrorImage) return FX_ABORT;
 	return FX_NOT_APPLIED;
 }
 
@@ -3338,10 +3337,13 @@ int fx_cure_deaf_state(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
 // 0x52 SetAIScript
 int fx_set_ai_script(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
-	if (target->InParty && core->GetDictionary().Get("Protect party AI from spell overrides", 0)) return FX_NOT_APPLIED;
+	const bool litany = core->HasFeature(GFFlags::PST_STATE_FLAGS) && fx->SourceRef == "spin101";
+	if (target->InParty && (litany || core->GetDictionary().Get("Protect party AI from spell overrides", 0))) {
+		return FX_NOT_APPLIED;
+	}
 
 	// spin101 litany is supposed to sick enemies at Morte, but they didn't set the field ...
-	if (fx->Resource.IsEmpty() && fx->SourceRef == "spin101") {
+	if (litany && fx->Resource.IsEmpty()) {
 		fx->Resource = fx->SourceRef;
 	}
 	target->SetScript(fx->Resource, fx->Parameter2);
@@ -7264,7 +7266,7 @@ int fx_create_spell_sequencer(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	}
 	//just a call to activate the spell sequencer creation gui
 	auto& vars = core->GetDictionary();
-	if (target->InParty || (vars.Get("Non-party sequencers", 0) && target->GetStat(IE_EA) <= EA_CONTROLLABLE)) {
+	if (target->InParty || target->GetStat(IE_EA) <= EA_CONTROLLABLE) {
 		vars.Set("P0", target->GetGlobalID());
 		vars.Set("P1", fx->Parameter1);
 		vars.Set("P2", fx->Parameter2 | (2 << 16));

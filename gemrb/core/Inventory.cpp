@@ -2129,14 +2129,13 @@ void Inventory::ChargeAllItems(int hours) const
 		}
 	};
 
-	const bool rechargeBags = core->GetDictionary().Get("Recharge items in bags on rest", 0);
 	std::vector<ResRef> rechargedBags;
 	for (auto item : Slots) {
 		if (!item) continue;
 		const Item* itm = gamedata->GetItem(item->ItemResRef, true);
 		if (!itm) continue;
 		recharge(*itm, item->Usages);
-		const bool isBag = rechargeBags && core->CheckItemType(itm, SLOT_BAG);
+		const bool isBag = core->CheckItemType(itm, SLOT_BAG);
 		gamedata->FreeItem(itm, item->ItemResRef, false);
 		if (!isBag || std::find(rechargedBags.begin(), rechargedBags.end(), item->ItemResRef) != rechargedBags.end()) continue;
 

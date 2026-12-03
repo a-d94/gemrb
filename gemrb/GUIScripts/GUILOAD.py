@@ -60,20 +60,9 @@ def OnLoad ():
 	ScrollBar = LoadWindow.GetControl (25)
 	ScrollBar.OnChange (ScrollBarUpdated)
 	Games = GemRB.GetSaveGames ()
-	# Move opted-in special saves to the initially visible end of the list.
-	PrioritySaveIDs = ()
-	if GameCheck.IsBG2OrEE() and GemRB.GetVar ("Prioritize Throne of Bhaal saves"):
-		PrioritySaveIDs = (0, 1, 2, 4)
-	elif GemRB.GetVar ("Prioritize quicksaves and autosaves"):
-		PrioritySaveIDs = (0, 1)
-	i = 0
-	end = len(Games)
-	while i < (end):
-		if Games[i].GetSaveID() in PrioritySaveIDs:
-			Games.append(Games.pop(i))
-			end -= 1
-		else:
-			i += 1
+	# Put special saves on the initially visible page; keep each group's order.
+	PrioritySaveIDs = (0, 1, 2, 4) if GameCheck.IsBG2OrEE() else (0, 1)
+	Games.sort (key=lambda Save: Save.GetSaveID () in PrioritySaveIDs)
 	TopIndex = max (0, len(Games) - 4)
 	ScrollBar.SetVarAssoc ("TopIndex", TopIndex, 0, TopIndex)
 	LoadWindow.SetEventProxy (ScrollBar)

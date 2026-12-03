@@ -1352,7 +1352,7 @@ void Projectile::Update()
 	if (state == ProjectileState::NEW) {
 		Setup();
 		state = ProjectileState::TRAVELLING;
-		if (Speed || Extension || !core->GetDictionary().Get("Resolve instant projectiles in cast order", 0)) return;
+		if (Speed || Extension) return;
 	}
 
 	int pause = core->IsFreezed();
