@@ -39,6 +39,7 @@ Every option below is a `0`/`1` switch that defaults to `0`, except `Head info f
 - Sleeping or otherwise prone actors do not stand up just to play a hit animation. Immobile or offscreen actors can finish dying, and death variables are set before corpse cleanup. Chunked or disintegrated bodies are hidden while scripted replacements get a chance to spawn. Petrification, imprisonment, and creature replacement no longer try to remove the final party member; one-member game-over handling is preserved.
 - Fixes for trap detection and thief-skill modifiers, item destruction and replacement, item metadata and slot targeting, equipment-bar pagination, and stale weapon references. Corrects BG1 crossbow proficiency, short-race avatars and paper dolls in the classic Baldur’s Gate games, and fighter/thief weapon slots.
 - The fallback action bar shows four weapon slots and initializes quick items. Quicksaves and autosaves are shown on the initial load page, along with the final save and ToB quicksave in BG2/BG2EE.
+- At a merchant, double-click a carried bag in the inventory pane, select the contents to sell, then press Sell. Double-click a sellable bag entry to choose a quantity where the shop supports the quantity dialog. No backpack space is needed; gold is awarded only for items the merchant actually accepts.
 
 ### Movement, scripts, and engine stability
 
@@ -63,7 +64,7 @@ Every option below is a `0`/`1` switch that defaults to `0`, except `Head info f
 | `Extended weapon APR bonuses` | Applies weapon attacks-per-round tables to ranged weapons and zero-proficiency weapons as well. |
 | `Two-handed quickslots with offhand equipped` | Lets you switch to a two-handed quickslot while keeping the offhand item in place for other weapon sets. |
 | `Edit weapon slots while using magic weapons` | Lets you edit hand slots while a conjured weapon remains equipped; normal slot restrictions still apply. |
-| `Use Unequipped Items` | Adds usable backpack items to the equipment action bar, after eligible equipped items. |
+| `Use Unequipped Items` | Adds usable loose backpack items and items inside carried bags to the equipment action bar, after eligible equipped items. Use the ability as usual; charges are spent in the bag, without taking a backpack slot. Nested bags are not searched. |
 | `Extra combat feedback` | Adds damage, healing, absorption, saving-throw and attack-roll details, plus additional damage and THAC0 information on the record screen. |
 
 ### Magic, spellbooks, and rest
