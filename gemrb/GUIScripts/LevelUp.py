@@ -269,12 +269,24 @@ def OpenLevelUpWindow():
 	RedrawSkills()
 	LevelUpWindow.ShowModal (MODAL_SHADOW_GRAY)
 
-	# if we have a sorcerer who can learn spells, we need to do spell selection
+	OpenSorcererSpellSelection()
+
+def OpenSorcererSpellSelection():
 	for c in range(NumClasses):
-		if Spellbook.HasSorcererBook (pc, Classes[c]) and DeltaWSpells > 0:
-			ClassName = GUICommon.GetClassRowName (Classes[c], "class")
-			MageTable = CommonTables.ClassSkills.GetValue (ClassName, "MAGESPELL", GTV_STR)
-			LUSpellSelection.OpenSpellsWindow (pc, MageTable, Level[c], LevelDiff[c])
+		if LevelDiff[c] <= 0 or not Spellbook.HasSorcererBook(pc, Classes[c]):
+			continue
+		className = GUICommon.GetClassRowName(Classes[c], "class")
+		memoTable = CommonTables.ClassSkills.GetValue(className, "MAGESPELL", GTV_STR)
+		if memoTable == "*":
+			continue
+		if not GemRB.GetVar("Sorcerers can repick spells"):
+			learnTable = GemRB.LoadTable(Spellbook.GetSpellLearningTable(memoTable))
+			oldLevel = str(Level[c] - LevelDiff[c])
+			newLevel = str(Level[c])
+			if not any(learnTable.GetValue(newLevel, str(i + 1), GTV_INT) > learnTable.GetValue(oldLevel, str(i + 1), GTV_INT)
+				   for i in range(learnTable.GetColumnCount())):
+				continue
+		LUSpellSelection.OpenSpellsWindow(pc, memoTable, Level[c], LevelDiff[c])
 
 def HideSkills(i):
 	"""Hides the given skill label from view."""
