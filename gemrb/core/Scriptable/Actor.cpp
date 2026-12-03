@@ -9717,14 +9717,23 @@ bool Actor::TryUsingMagicDevice(const Item* item, int header)
 	return false;
 }
 
-//if target is a non living scriptable, then we simply shoot for its position
-//the fx should get a NULL target, and handle itself by using the position
-//(shouldn't crash when target is NULL)
-bool Actor::UseItemPoint(ieDword slot, int header, const Point& target, ieDword flags)
+static bool CanUseStowedAbility(const Actor& actor, const Item& item, const CREItem& entry, int header)
 {
-	CREItem* item = inventory.GetSlotItem(slot);
-	if (!item)
-		return false;
+	const auto* ability = header >= 0 ? item.GetExtHeader(header) : nullptr;
+	if (!ability || ability->Location != ITEM_LOC_EQUIPMENT || actor.Unusable(&item) != HCStrings::count) return false;
+	const auto chargeIndex = item.MaxStackAmount || header >= static_cast<int>(CHARGE_COUNTERS) ? 0 : header;
+	return !ability->Charges || entry.Usages[chargeIndex] > 0;
+}
+
+// Point and no-target abilities apply their effects at the supplied position.
+bool Actor::UseItemPoint(ieDword slot, int header, const Point& target, ieDword flags, BagItemID bagItem)
+{
+	Store* bag = nullptr;
+	STOItem* entry = bagItem ? inventory.GetBagItem(slot, bagItem, bag) : nullptr;
+	CREItem stowed;
+	if (entry) stowed.CopySTOItem(entry);
+	CREItem* item = bagItem ? (entry ? &stowed : nullptr) : inventory.GetSlotItem(slot);
+	if (!item) return false;
 	// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
 	if (Immobile()) {
 		return false;
@@ -9742,9 +9751,10 @@ bool Actor::UseItemPoint(ieDword slot, int header, const Point& target, ieDword 
 		return false; //quick item slot contains invalid item resref
 	}
 	gamedata->FreeItem(itm, itemRef, false);
+	if (entry && !CanUseStowedAbility(*this, *itm, *item, header)) return false;
 
 	if (!TryUsingMagicDevice(itm, header)) {
-		ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
+		ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE), bag, entry);
 		AuraCooldown = core->Time.attack_round_size;
 		return false;
 	}
@@ -9754,8 +9764,8 @@ bool Actor::UseItemPoint(ieDword slot, int header, const Point& target, ieDword 
 		return false;
 	}
 
-	auto pro = itm->GetProjectile(this, header, target, slot, flags & UI_MISS);
-	ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
+	auto pro = itm->GetProjectile(this, header, target, entry ? -1 : static_cast<ieDwordSigned>(slot), flags & UI_MISS);
+	ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE), bag, entry);
 	if (!(flags & UI_NOAURA)) {
 		AuraCooldown = core->Time.attack_round_size;
 	}
@@ -10054,14 +10064,14 @@ int Actor::GetBackstabDamage(const Actor* target, const WeaponInfo& wi, int mult
 	return backstabDamage;
 }
 
-bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword flags, int damage)
+bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword flags, int damage, BagItemID bagItem)
 {
-	assert(target);
+	if (!target) return UseItemPoint(slot, header, Pos, flags, bagItem);
 	static EffectRef fx_melee_ref = { "SetMeleeEffect", -1 };
 	static EffectRef fx_ranged_ref = { "SetRangedEffect", -1 };
 	const Actor* tar = Scriptable::As<Actor>(target);
 	if (!tar) {
-		return UseItemPoint(slot, header, target->Pos, flags);
+		return UseItemPoint(slot, header, target->Pos, flags, bagItem);
 	}
 	// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
 	if (Immobile()) {
@@ -10073,9 +10083,12 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		return false;
 	}
 
-	CREItem* item = inventory.GetSlotItem(slot);
-	if (!item)
-		return false;
+	Store* bag = nullptr;
+	STOItem* entry = bagItem ? inventory.GetBagItem(slot, bagItem, bag) : nullptr;
+	CREItem stowed;
+	if (entry) stowed.CopySTOItem(entry);
+	CREItem* item = bagItem ? (entry ? &stowed : nullptr) : inventory.GetSlotItem(slot);
+	if (!item) return false;
 
 	ResRef itemRef = item->ItemResRef;
 	const Item* itm = gamedata->GetItem(itemRef);
@@ -10084,9 +10097,10 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		return false; //quick item slot contains invalid item resref
 	}
 	gamedata->FreeItem(itm, itemRef, false);
+	if (entry && !CanUseStowedAbility(*this, *itm, *item, header)) return false;
 
 	if (!TryUsingMagicDevice(itm, header)) {
-		ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
+		ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE), bag, entry);
 		AuraCooldown = core->Time.attack_round_size;
 		return false;
 	}
@@ -10096,7 +10110,7 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		return false;
 	}
 
-	auto pro = itm->GetProjectile(this, header, target->Pos, slot, flags & UI_MISS);
+	auto pro = itm->GetProjectile(this, header, target->Pos, entry ? -1 : static_cast<ieDwordSigned>(slot), flags & UI_MISS);
 
 	// ChargeItem can break the item, now invalidating everything, so look things up in advance
 	int weaponTypeIdx = 0;
@@ -10108,7 +10122,7 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		weaponTypeIdx = which->DamageType;
 		projectileAnim = which->ProjectileAnimation;
 	}
-	ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
+	ChargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE), bag, entry);
 
 	if (!(flags & UI_NOAURA)) {
 		AuraCooldown = core->Time.attack_round_size;
@@ -10157,7 +10171,7 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 	return true;
 }
 
-void Actor::ChargeItem(ieDword slot, int header, CREItem* item, const Item* itm, bool silent, bool expend)
+void Actor::ChargeItem(ieDword slot, int header, CREItem* item, const Item* itm, bool silent, bool expend, Store* bag, STOItem* entry)
 {
 	if (!itm) {
 		item = inventory.GetSlotItem(slot);
@@ -10190,7 +10204,17 @@ void Actor::ChargeItem(ieDword slot, int header, CREItem* item, const Item* itm,
 		}
 	}
 
-	switch (itm->UseCharge(item->Usages, header, expend)) {
+	const int depletion = itm->UseCharge(item->Usages, header, expend);
+	if (entry) {
+		if (expend) {
+			const bool depleted = depletion == CHG_BREAK || depletion == CHG_NOSOUND;
+			if (depletion == CHG_BREAK && !silent) core->GetAudioPlayback().PlayDefaultSound(DS_ITEM_GONE, SFXChannel::GUI);
+			const ResRef replacement = depleted && !core->HasFeature(GFFlags::HAS_PICK_SOUND) ? itm->ReplacementItem : ResRef();
+			bag->UpdateItemAfterUse(entry, *item, depleted, replacement);
+		}
+		return;
+	}
+	switch (depletion) {
 		case CHG_DAY:
 			break;
 		case CHG_BREAK: //both

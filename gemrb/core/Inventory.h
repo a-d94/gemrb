@@ -115,6 +115,7 @@ enum ieCREItemFlagBits : uint32_t {
 // a mash of useful data fields from Item, ITMExtHeader and potentially CREItem
 struct ItemExtHeader {
 	ieDword slot;
+	BagItemID bagItem = 0;
 	size_t headerindex;
 	//from itmextheader
 	ieByte AttackType;
@@ -310,6 +311,7 @@ public:
 	bool EquipBestWeapon(int flags);
 	/** Writes up to count usable abilities to headers and returns true if there are more. */
 	bool GetEquipmentInfo(ItemExtHeader* headers, int startindex, int count) const;
+	STOItem* GetBagItem(unsigned int slot, BagItemID id, Store*& bag) const;
 	/** returns the exclusion bits */
 	ieDword GetEquipExclusion(int index) const;
 	/** returns if a slot is temporarily blocked */

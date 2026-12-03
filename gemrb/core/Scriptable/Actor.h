@@ -966,10 +966,10 @@ public:
 	/* Uses an item on the target or point */
 	bool TryUsingMagicDevice(const Item* item, int header);
 	bool RequiresUMD(const Item* item) const;
-	bool UseItemPoint(ieDword slot, int header, const Point& point, ieDword flags);
-	bool UseItem(ieDword slot, int header, const Scriptable* target, ieDword flags, int damage = 0);
+	bool UseItemPoint(ieDword slot, int header, const Point& point, ieDword flags, BagItemID bagItem = 0);
+	bool UseItem(ieDword slot, int header, const Scriptable* target, ieDword flags, int damage = 0, BagItemID bagItem = 0);
 	/* Deducts a charge from an item */
-	void ChargeItem(ieDword slot, int header, CREItem* item, const Item* itm, bool silent, bool expend = true);
+	void ChargeItem(ieDword slot, int header, CREItem* item, const Item* itm, bool silent, bool expend = true, Store* bag = nullptr, STOItem* entry = nullptr);
 	/* If it returns true, then default AC=10 and the lesser the better */
 	static int IsReverseToHit();
 	/* initialize the action buttons based on class. If forced, it will override

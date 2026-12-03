@@ -6826,10 +6826,13 @@ void GameScript::UseItem(Scriptable* Sender, Holder<Action> parameters)
 		return;
 	}
 
-	if (!ResolveItemName(itemres, act, Slot)) {
+	Store* bag;
+	const auto* bagItem = parameters->bagItem ? act->inventory.GetBagItem(Slot, parameters->bagItem, bag) : nullptr;
+	if (parameters->bagItem ? !bagItem : !ResolveItemName(itemres, act, Slot)) {
 		Sender->ReleaseCurrentAction();
 		return;
 	}
+	if (bagItem) itemres = bagItem->ItemResRef;
 
 	// make sure we can still see the target
 	const Item* itm = gamedata->GetItem(itemres, true);
@@ -6879,7 +6882,7 @@ void GameScript::UseItem(Scriptable* Sender, Holder<Action> parameters)
 	}
 
 	Sender->ReleaseCurrentAction();
-	act->UseItem(Slot, header, tar, flags);
+	act->UseItem(Slot, header, tar, flags, 0, parameters->bagItem);
 }
 
 void GameScript::UseItemPoint(Scriptable* Sender, Holder<Action> parameters)
@@ -6911,10 +6914,13 @@ void GameScript::UseItemPoint(Scriptable* Sender, Holder<Action> parameters)
 		return;
 	}
 
-	if (!ResolveItemName(itemres, act, Slot)) {
+	Store* bag;
+	const auto* bagItem = parameters->bagItem ? act->inventory.GetBagItem(Slot, parameters->bagItem, bag) : nullptr;
+	if (parameters->bagItem ? !bagItem : !ResolveItemName(itemres, act, Slot)) {
 		Sender->ReleaseCurrentAction();
 		return;
 	}
+	if (bagItem) itemres = bagItem->ItemResRef;
 
 	float_t angle = AngleFromPoints(Sender->Pos, parameters->pointParameter);
 	unsigned int dist = GetItemDistance(itemres, header, angle);
@@ -6931,7 +6937,7 @@ void GameScript::UseItemPoint(Scriptable* Sender, Holder<Action> parameters)
 	Point targetPos = parameters->pointParameter;
 
 	Sender->ReleaseCurrentAction();
-	act->UseItemPoint(Slot, header, targetPos, flags);
+	act->UseItemPoint(Slot, header, targetPos, flags, parameters->bagItem);
 }
 
 //addfeat will be able to remove feats too

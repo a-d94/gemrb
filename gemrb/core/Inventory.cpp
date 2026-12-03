@@ -1847,6 +1847,20 @@ bool Inventory::EquipBestWeapon(int flags)
 	return equipped;
 }
 
+STOItem* Inventory::GetBagItem(unsigned int slot, BagItemID id, Store*& bag) const
+{
+	bag = nullptr;
+	if (!core->GetDictionary().Get("Use Unequipped Items", 0)) return nullptr;
+	CREItem* container;
+	const auto* item = GetItemPointer(slot, container);
+	if (!item) return nullptr;
+	const bool isBag = core->CheckItemType(item, SLOT_BAG);
+	gamedata->FreeItem(item, container->ItemResRef, false);
+	if (!isBag) return nullptr;
+	bag = gamedata->GetStore(container->ItemResRef);
+	return bag && bag->IsBag() ? bag->GetItemForUse(id) : nullptr;
+}
+
 // Returns true if there are more item abilities than fit in the output buffer.
 bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int count) const
 {
@@ -1861,10 +1875,7 @@ bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int 
 	const int learnOpcode = EffectQueue::ResolveEffect(learnSpell);
 	int pos = 0;
 	int actual = 0;
-	const auto appendSlot = [&](unsigned int idx, bool equipped) {
-		CREItem* slot;
-
-		const Item* itm = GetItemPointer(idx, slot);
+	const auto appendItem = [&](unsigned int idx, const auto* slot, const Item* itm, bool equipped, BagItemID bagItem = 0) {
 		if (!itm) return false;
 		if (!equipped && Owner->Unusable(itm) != HCStrings::count) {
 			gamedata->FreeItem(itm, slot->ItemResRef, false);
@@ -1901,6 +1912,7 @@ bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int 
 			headerList[pos].CopyITMExtHeader(*extHeader);
 			headerList[pos].itemName = slot->ItemResRef;
 			headerList[pos].slot = idx;
+			headerList[pos].bagItem = bagItem;
 			headerList[pos].headerindex = ehc;
 			if (!extHeader->Charges) {
 				headerList[pos].Charges = 0xffff;
@@ -1909,7 +1921,7 @@ bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int 
 			}
 
 			// don't modify ehc, it is a counter
-			if (ehc >= slot->Usages.size()) {
+			if (itm->MaxStackAmount || ehc >= slot->Usages.size()) {
 				headerList[pos].Charges = slot->Usages[0];
 			} else {
 				headerList[pos].Charges = slot->Usages[ehc];
@@ -1919,6 +1931,11 @@ bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int 
 		gamedata->FreeItem(itm, slot->ItemResRef, false);
 		return false;
 	};
+	const auto appendSlot = [&](unsigned int idx, bool equipped) {
+		CREItem* slot;
+		const auto* itm = GetItemPointer(idx, slot);
+		return itm && appendItem(idx, slot, itm, equipped);
+	};
 
 	for (unsigned int idx = 0; idx < Slots.size(); ++idx) {
 		if (core->QuerySlotEffects(idx) && appendSlot(idx, true)) return true;
@@ -1926,6 +1943,24 @@ bool Inventory::GetEquipmentInfo(ItemExtHeader* headerList, int startindex, int 
 	if (useUnequipped) {
 		for (unsigned int idx = 0; idx < Slots.size(); ++idx) {
 			if (!core->QuerySlotEffects(idx) && appendSlot(idx, false)) return true;
+		}
+		std::vector<ResRef> listedBags;
+		for (unsigned int idx = 0; idx < Slots.size(); ++idx) {
+			CREItem* container;
+			const auto* itm = GetItemPointer(idx, container);
+			if (!itm) continue;
+			const bool isBag = core->CheckItemType(itm, SLOT_BAG);
+			const auto& ref = container->ItemResRef;
+			gamedata->FreeItem(itm, ref, false);
+			if (!isBag || std::find(listedBags.begin(), listedBags.end(), ref) != listedBags.end()) continue;
+			const Store* bag = gamedata->GetStore(ref);
+			if (!bag || !bag->IsBag()) continue;
+			listedBags.push_back(ref);
+			for (unsigned int row = 0; const auto* stowed = bag->GetItem(row, true); ++row) {
+				if (!stowed->AmountInStock || stowed->InfiniteSupply == -1) continue;
+				const auto* contents = gamedata->GetItem(stowed->ItemResRef, true);
+				if (appendItem(idx, stowed, contents, false, stowed->UseID)) return true;
+			}
 		}
 	}
 

@@ -10715,7 +10715,7 @@ static PyObject* GemRB_Window_SetupEquipmentIcons(PyObject* self, PyObject* args
 
 			if (item.Charges && item.Charges != 0xffff) {
 				SetItemText(btn, item.Charges, false);
-			} else if (!item.Charges && item.ChargeDepletion == CHG_NONE) {
+			} else if (!item.Charges && (item.bagItem || item.ChargeDepletion == CHG_NONE)) {
 				btn->SetState(Button::State::DISABLED);
 			}
 		}
@@ -11403,21 +11403,21 @@ static PyObject* GemRB_UseItem(PyObject* /*self*/, PyObject* args)
 	switch (forcetarget) {
 		case TARGET_SELF:
 			if (core->HasFeature(GFFlags::TEAM_MOVEMENT)) count += 1000; // pst inventory workaround to avoid another parameter
-			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, GA_NO_DEAD, count);
+			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, GA_NO_DEAD, count, itemdata.bagItem);
 			gc->TryToCast(actor, actor);
 			break;
 		case TARGET_NONE:
 			gc->ResetTargetMode();
-			actor->UseItem(itemdata.slot, static_cast<int>(itemdata.headerindex), nullptr, flags);
+			actor->UseItem(itemdata.slot, static_cast<int>(itemdata.headerindex), nullptr, flags, 0, itemdata.bagItem);
 			break;
 		case TARGET_AREA:
-			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, GA_POINT | GA_NO_DEAD, itemdata.TargetNumber);
+			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, GA_POINT | GA_NO_DEAD, itemdata.TargetNumber, itemdata.bagItem);
 			break;
 		case TARGET_CREA:
-			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, GA_NO_DEAD, itemdata.TargetNumber);
+			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, GA_NO_DEAD, itemdata.TargetNumber, itemdata.bagItem);
 			break;
 		case TARGET_DEAD:
-			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, 0, itemdata.TargetNumber);
+			gc->SetupItemUse(itemdata.slot, itemdata.headerindex, 0, itemdata.TargetNumber, itemdata.bagItem);
 			break;
 		default:
 			Log(ERROR, "GUIScript", "Unhandled target type!");

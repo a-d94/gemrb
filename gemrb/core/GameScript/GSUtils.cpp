@@ -1753,6 +1753,7 @@ Holder<Action> ParamCopy(const Holder<Action>parameters)
 	newAction->int0Parameter = parameters->int0Parameter;
 	newAction->int1Parameter = parameters->int1Parameter;
 	newAction->int2Parameter = parameters->int2Parameter;
+	newAction->bagItem = parameters->bagItem;
 	newAction->pointParameter = parameters->pointParameter;
 	newAction->string0Parameter = parameters->string0Parameter;
 	newAction->string1Parameter = parameters->string1Parameter;
@@ -1769,6 +1770,7 @@ Holder<Action> ParamCopyNoOverride(const Holder<Action>parameters)
 	newAction->int0Parameter = parameters->int0Parameter;
 	newAction->int1Parameter = parameters->int1Parameter;
 	newAction->int2Parameter = parameters->int2Parameter;
+	newAction->bagItem = parameters->bagItem;
 	newAction->pointParameter = parameters->pointParameter;
 	newAction->string0Parameter = parameters->string0Parameter;
 	newAction->string1Parameter = parameters->string1Parameter;

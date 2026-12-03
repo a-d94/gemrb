@@ -13,10 +13,16 @@
 #include "Item.h"
 
 #include "GameScript/GameScript.h"
+#include "GameScript/GSUtils.h"
 
 namespace GemRB {
 
+STOItem::STOItem() noexcept
+	: UseID([] { static BagItemID next = 0; return ++next; }())
+{}
+
 STOItem::STOItem(const CREItem* item)
+	: STOItem()
 {
 	CopyCREItem(item);
 }
@@ -321,6 +327,42 @@ void Store::AddItem(CREItem* item)
 		temp->Usages[0] = 1;
 	}
 	items.push_back(temp);
+}
+
+STOItem* Store::GetItemForUse(BagItemID id) const
+{
+	for (auto* item : items) {
+		if (item->UseID == id && item->AmountInStock && item->InfiniteSupply != -1 && IsItemAvailable(item)) return item;
+	}
+	return nullptr;
+}
+
+void Store::UpdateItemAfterUse(STOItem* entry, const CREItem& item, bool depleted, const ResRef& replacement)
+{
+	if (!depleted && item.Usages == entry->Usages) return;
+	if (!depleted && entry->AmountInStock == 1) {
+		entry->Usages = item.Usages;
+		return;
+	}
+
+	// A stock entry can represent multiple identical items or stacks. Only one was used.
+	if (!depleted) {
+		auto* used = new STOItem(&item);
+		used->AmountInStock = 1;
+		used->Flags &= ~IE_INV_ITEM_SELECTED;
+		used->triggers = entry->triggers;
+		used->InfiniteSupply = entry->InfiniteSupply;
+		std::copy_n(entry->unknown2, sizeof(entry->unknown2), used->unknown2);
+		items.push_back(used);
+	}
+	if (!--entry->AmountInStock) {
+		RemoveItem(entry);
+		delete entry;
+	}
+	if (depleted && !replacement.IsEmpty()) {
+		CREItem residue;
+		if (CreateItemCore(&residue, replacement, 0, 0, 0)) AddItem(&residue);
+	}
 }
 
 void Store::RemoveItem(const STOItem* itm)

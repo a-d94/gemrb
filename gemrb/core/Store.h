@@ -70,7 +70,10 @@ FLAG_ENUM StoreActionFlags : uint32_t {
  * @struct STOItem
  * Item in a store, together with available amount etc.
  */
+using BagItemID = uint64_t;
+
 struct GEM_EXPORT STOItem {
+	const BagItemID UseID; // runtime identity, not serialized
 	ResRef ItemResRef;
 	ieWord PurchasedAmount = 0;
 	std::array<ieWord, CHARGE_COUNTERS> Usages;
@@ -83,9 +86,9 @@ struct GEM_EXPORT STOItem {
 	// V1.1
 	Holder<Condition> triggers = nullptr;
 	//ieDword TriggerRef; use infinitesupply
-	char unknown2[56];
+	char unknown2[56] {};
 
-	STOItem() noexcept = default;
+	STOItem() noexcept;
 	explicit STOItem(const CREItem* item);
 	STOItem(const STOItem&) = delete;
 	STOItem& operator=(const STOItem&) = delete;
@@ -172,6 +175,8 @@ public: //queries
 	STOCure* GetCure(unsigned int idx) const;
 	STODrink* GetDrink(unsigned int idx) const;
 	STOItem* GetItem(unsigned int idx, bool usetrigger) const;
+	STOItem* GetItemForUse(BagItemID id) const;
+	void UpdateItemAfterUse(STOItem* entry, const CREItem& item, bool depleted, const ResRef& replacement);
 	/** Evaluates item availability triggers */
 	int GetRealStockSize() const;
 	/** Recharges item */

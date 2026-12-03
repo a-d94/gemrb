@@ -190,6 +190,7 @@ public:
 	Point pointParameter;
 	int int1Parameter = 0;
 	int int2Parameter = 0;
+	BagItemID bagItem = 0; // runtime equipment action, not a BCS parameter
 
 	union {
 		StringParam string0Parameter; // keep largest type first to 0 fill everything

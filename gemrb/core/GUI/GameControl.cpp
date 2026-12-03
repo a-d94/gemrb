@@ -1917,6 +1917,7 @@ void GameControl::TryToCast(Actor* source, const Point& tgt)
 	} else {
 		action->int0Parameter = spellSlot;
 		action->int1Parameter = spellIndex;
+		action->bagItem = spellBagItem;
 		action->int2Parameter = UI_SILENT;
 		//for multi-shot items like BG wand of lightning
 		if (spellCount) {
@@ -1982,6 +1983,7 @@ void GameControl::TryToCast(Actor* source, const Actor* tgt)
 	} else {
 		action->int0Parameter = spellSlot;
 		action->int1Parameter = spellIndex;
+		action->bagItem = spellBagItem;
 		action->int2Parameter = UI_SILENT;
 		if (!aural) {
 			action->int2Parameter |= UI_NOAURA;
@@ -2884,12 +2886,13 @@ Scriptable* GameControl::GetHoverObject() const
 //u is the user
 //target type is a bunch of GetActor flags that alter valid targets
 //cnt is the number of different targets (usually 1)
-void GameControl::SetupItemUse(int slot, size_t header, int targettype, int cnt)
+void GameControl::SetupItemUse(int slot, size_t header, int targettype, int cnt, BagItemID bagItem)
 {
 	spellName.Reset();
 	spellOrItem = -1;
 	spellSlot = slot;
 	spellIndex = static_cast<int>(header);
+	spellBagItem = bagItem;
 	//item use also uses the casting icon, this might be changed in some custom game?
 	SetTargetMode(TargetMode::Cast);
 	targetTypes = targettype;

@@ -17,6 +17,7 @@
 
 #include "EnumIndex.h"
 #include "Sprite2D.h"
+#include "Store.h"
 #include "View.h"
 
 #include "GUI/EventMgr.h"
@@ -97,6 +98,7 @@ public:
 	int spellOrItem = 0; // -1 = item, otherwise the spell type
 	int spellSlot = 0; // or inventorySlot/itemHeader
 	int spellIndex = 0;
+	BagItemID spellBagItem = 0;
 	int spellCount = 0; //multiple targeting
 	// allow targeting allies, enemies and/or neutrals (bitmask)
 	int targetTypes = 0;
@@ -219,7 +221,7 @@ public:
 	/** changes map to the current PC */
 	void ChangeMap(const Actor* pc, bool forced);
 	/** Sets up targeting with spells or items */
-	void SetupItemUse(int slot, size_t header, int targettype, int cnt);
+	void SetupItemUse(int slot, size_t header, int targettype, int cnt, BagItemID bagItem = 0);
 	/** Page is the spell type + spell level info */
 	void SetupCasting(const ResRef& spellname, int type, int level, int slot, int targettype, int cnt);
 	void ToggleAlwaysRun();
