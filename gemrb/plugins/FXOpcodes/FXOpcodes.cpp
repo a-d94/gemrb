@@ -804,7 +804,6 @@ static EffectRef fx_diseased_state_ref = { "State:Diseased", -1 }; //0x4e
 static EffectRef fx_deaf_state_ref = { "State:Deafness", -1 }; //0x50
 static EffectRef fx_fatigue_ref = { "FatigueModifier", -1 }; //0x5d
 static EffectRef fx_intoxication_ref = { "IntoxicationModifier", -1 }; //0x5e
-static EffectRef fx_strength_bonus_modifier_ref = { "StrengthBonusModifier", -1 }; //0x61
 static EffectRef fx_hold_creature_no_icon_ref = { "State:HoldNoIcon", -1 }; //0x6d
 static EffectRef fx_remove_item_ref = { "Item:Remove", -1 }; //0x70
 static EffectRef fx_remove_inventory_item_ref = { "Item:RemoveInventory", -1 }; //0x7b
