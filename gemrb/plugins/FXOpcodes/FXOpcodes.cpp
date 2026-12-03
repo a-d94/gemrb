@@ -892,6 +892,15 @@ static inline void HandleBonus(Actor* target, int stat, int mod, int mode)
 	}
 }
 
+static int MainStatEffectResult(const Effect* fx)
+{
+	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE && fx->TimingMode != FX_DURATION_INSTANT_PERMANENT &&
+	    core->GetDictionary().Get("Additive bonuses stack with set ability scores", 0)) {
+		return FX_INSERT;
+	}
+	return FX_PERMANENT;
+}
+
 // handle 3ed's effect exclusion for main stats, where only the highest bonus counts
 // NOTE: handles only additive bonuses, since others aren't present and would only muddy matters
 static inline void HandleMainStatBonus(const Actor* target, int stat, Effect* fx)
@@ -1289,11 +1298,7 @@ int fx_charisma_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_CHR);
 	}
-	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
-		return FX_INSERT;
-	} else {
-	return FX_PERMANENT;
-	}
+	return MainStatEffectResult(fx);
 }
 
 // 0x07 Color:SetPalette
@@ -1358,11 +1363,7 @@ int fx_constitution_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_CON);
 	}
-	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
-		return FX_INSERT;
-	} else {
-	return FX_PERMANENT;
-	}
+	return MainStatEffectResult(fx);
 }
 
 // 0x0B Cure:Poison
@@ -1585,11 +1586,7 @@ int fx_dexterity_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_DEX);
 	}
-	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
-		return FX_INSERT;
-	} else {
-	return FX_PERMANENT;
-	}
+	return MainStatEffectResult(fx);
 }
 
 // 0x10 State:Hasted
@@ -1791,11 +1788,7 @@ int fx_intelligence_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_INT);
 	}
-	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
-		return FX_INSERT;
-	} else {
-	return FX_PERMANENT;
-	}
+	return MainStatEffectResult(fx);
 }
 
 // 0x14 State:Invisible
@@ -2423,11 +2416,7 @@ int fx_strength_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 		STAT_MOD(IE_STR);
 	}
 
-	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
-		return FX_INSERT;
-	} else {
-	return FX_PERMANENT;
-	}
+	return MainStatEffectResult(fx);
 }
 
 // 0x2D State:Stun
@@ -2542,11 +2531,7 @@ int fx_wisdom_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	} else {
 		STAT_MOD(IE_WIS);
 	}
-	if (fx->FirstApply && fx->Parameter2 == MOD_ABSOLUTE) {
-		return FX_INSERT;
-	} else {
-	return FX_PERMANENT;
-	}
+	return MainStatEffectResult(fx);
 }
 
 // 0x32 Color:BriefRGB
@@ -3368,7 +3353,7 @@ int fx_cure_deaf_state(Scriptable* /*Owner*/, Actor* target, Effect* /*fx*/)
 // 0x52 SetAIScript
 int fx_set_ai_script(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 {
-	if (target->InParty) return FX_NOT_APPLIED;
+	if (target->InParty && core->GetDictionary().Get("Protect party AI from spell overrides", 0)) return FX_NOT_APPLIED;
 
 	// spin101 litany is supposed to sick enemies at Morte, but they didn't set the field ...
 	if (fx->Resource.IsEmpty() && fx->SourceRef == "spin101") {
@@ -6628,10 +6613,13 @@ int fx_cast_spell_on_condition(Scriptable* Owner, Actor* target, Effect* fx)
 			// HPPercentLT(Myself, 10)
 			condition = target->GetBase(IE_HITPOINTS) < (target->GetStat(IE_MAXHITPOINTS) / 10);
 			break;
-		case COND_HELPLESS:
-			// StateCheck(Myself, STATE_HELPLESS)
-			condition = (target->GetSafeStat(IE_STATE_ID) & (STATE_MINDLESS | STATE_STUNNED)) != 0;
+		case COND_HELPLESS: {
+			const auto mask = core->GetDictionary().Get("Stun and mindlessness trigger helpless contingencies", 0)
+						  ? STATE_MINDLESS | STATE_STUNNED
+						  : STATE_HELPLESS;
+			condition = (target->GetSafeStat(IE_STATE_ID) & mask) != 0;
 			break;
+		}
 		case COND_POISONED:
 			// StateCheck(Myself, STATE_POISONED)
 			condition = (bool) (target->GetSafeStat(IE_STATE_ID) & STATE_POISONED);

@@ -437,6 +437,8 @@ def GetProficiencies(pc, cdet):
 
 	stats = []
 	tohit = cdet["ToHitStats"]
+	extraFeedback = GemRB.GetVar ("Extra combat feedback")
+	displayedBase = tohit["Base"] + (tohit["Effects"] if extraFeedback else 0)
 
 	#proficiencies
 	stats.append ( (8442,1,'c') )
@@ -444,7 +446,7 @@ def GetProficiencies(pc, cdet):
 	# look ma, I can use both hands
 	
 	if GameCheck.IsBG2OrEE ():
-		stats.append ( (61932, tohit["Base"], '0') )
+		stats.append ( (61932, displayedBase, '0') )
 		if (GemRB.IsDualWielding(pc)):
 			cdet2 = GemRB.GetCombatDetails(pc, 1)
 			#stats.append ( (56911, tohit["Total"], '0') ) # main
@@ -455,8 +457,8 @@ def GetProficiencies(pc, cdet):
 			stats.append ( (9457, tohit["Total"], '0') )
 			stats.append ( ("Damage", GetDamageRange(cdet), "b") )
 	else:
-		stats.append ( (9457, str(tohit["Base"])+" ("+str(tohit["Total"])+")", '0') )
-		if GemRB.GetVar ("Extra combat feedback"):
+		stats.append ( (9457, str(displayedBase)+" ("+str(tohit["Total"])+")", '0') )
+		if extraFeedback:
 			stats.append ( ("Damage", GetDamageRange(cdet), "b") )
 
 	tmp = cdet["APR"]

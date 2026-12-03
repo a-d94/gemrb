@@ -460,7 +460,8 @@ void Map::UpdateScripts()
 	// to work ok anyway in my testing - if you change it you probably
 	// also want to change the actor updating code below so it doesn't
 	// add new actions while we are trying to get rid of the area!)
-	if (!has_pcs && !(MasterArea && !actors.empty()) && CanFree()) {
+	if (!has_pcs && !(MasterArea && !actors.empty()) &&
+	    (!core->GetDictionary().Get("Scripted pursuit across areas", 0) || CanFree())) {
 		return;
 	}
 
@@ -2636,6 +2637,7 @@ void Map::RemoveActor(Actor* actor)
 // Returns true when the area can be unloaded without interrupting pursuit.
 bool Map::CanFree() const
 {
+	const bool pursueAcrossAreas = core->GetDictionary().Get("Scripted pursuit across areas", 0);
 	for (const auto& actor : actors) {
 		if (actor->IsInExtendedParty()) {
 			return false;
@@ -2652,7 +2654,9 @@ bool Map::CanFree() const
 			// limit to situations where pcs are targets, so to not delay area unloading too much
 			// fixes initial trademeet animal attack spamming other areas after travel
 			// CurrentActionTarget is not set for all action invocations, but so far this is good enough
-			const Actor* target = GetActorByGlobalID(actor->CurrentActionTarget);
+			const Actor* target = pursueAcrossAreas
+						      ? core->GetGame()->GetActorByGlobalID(actor->CurrentActionTarget)
+						      : GetActorByGlobalID(actor->CurrentActionTarget);
 			if (target && target->InParty) return false;
 		}
 
@@ -2664,7 +2668,7 @@ bool Map::CanFree() const
 			return false;
 		}
 	}
-	return !core->GetGame()->CombatCounter;
+	return true;
 }
 
 std::string Map::dump(bool show_actors) const

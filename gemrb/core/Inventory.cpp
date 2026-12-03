@@ -2080,6 +2080,10 @@ HCStrings Inventory::WhyCantEquip(int slot, int twohanded, bool ranged) const
 		return HCStrings::count;
 	}
 
+	if (MagicSlotEquipped() && !core->GetDictionary().Get("Edit weapon slots while using magic weapons", 0)) {
+		return HCStrings::MagicWeapon;
+	}
+
 	//can't equip in shield slot if a weapon slot is twohanded or ranged
 	for (int i = SLOT_MELEE; i <= LAST_MELEE; i = i + 2) {
 		//see GetShieldSlot

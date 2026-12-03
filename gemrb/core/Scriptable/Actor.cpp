@@ -7619,6 +7619,8 @@ void Actor::PerformAttack(ieDword gameTime)
 	}
 
 	if (target->IsInvisibleTo(this) || (target->GetSafeStat(IE_STATE_ID) & STATE_DEAD)) return;
+	const bool rollOnImpact = core->GetDictionary().Get("Roll attacks at the impact frame", 0);
+	if (!rollOnImpact) NotifyAttack(target);
 
 	Log(COMBAT, "Actor", "Performattack for {}, target is: {}", fmt::WideToChar { GetShortName() }, fmt::WideToChar { target->GetShortName() });
 
@@ -7647,6 +7649,7 @@ void Actor::PerformAttack(ieDword gameTime)
 	if (!GetCombatDetails(tohit, usedLeftHand, DamageBonus, speed, CriticalBonus, style, target)) {
 		return;
 	}
+	if (!rollOnImpact && PCStats) PCStats->RegisterFavourite(wi.item->Name, Favourite::Weapon);
 
 	//if this is the first call of the round, we need to update next attack
 	if (Timers.nextAttack == 0) {
@@ -7681,20 +7684,29 @@ void Actor::PerformAttack(ieDword gameTime)
 	Timers.nextAttack += core->Time.round_size / attacksperround;
 	Timers.lastAttack = gameTime;
 
-	performingAttack = usedLeftHand ? ATTACK_OFFH : ATTACK_MAIN;
-	pendingAttackTarget = target->GetGlobalID();
+	if (rollOnImpact) {
+		performingAttack = usedLeftHand ? ATTACK_OFFH : ATTACK_MAIN;
+		pendingAttackTarget = target->GetGlobalID();
+	} else {
+		ResolveAttack(target, usedLeftHand, tohit, DamageBonus, CriticalBonus);
+	}
+}
+
+void Actor::CancelPendingAttack()
+{
+	performingAttack = ATTACK_NONE;
+	pendingAttackTarget = 0;
+	attackProjectile.reset();
 }
 
 void Actor::FinishAttack()
 {
-	static int attackRollDiceSides = gamedata->GetMiscRule("ATTACK_ROLL_DICE_SIDES");
-	static EffectRef fx_puppetmarker_ref = { "PuppetMarker", -1 };
-
+	const auto targetID = pendingAttackTarget;
 	const bool usedLeftHand = performingAttack == ATTACK_OFFH;
 	CancelPendingAttack();
-	if (Modified[IE_AVATARREMOVAL] || ShouldStopAttack() || pendingAttackTarget != objects.LastTarget) return;
+	if (Modified[IE_AVATARREMOVAL] || ShouldStopAttack() || targetID != objects.LastTarget) return;
 
-	Actor* target = area->GetActorByGlobalID(pendingAttackTarget);
+	Actor* target = area->GetActorByGlobalID(targetID);
 	if (!target || target->GetCurrentArea() != area || target->IsInvisibleTo(this) ||
 	    (target->GetSafeStat(IE_STATE_ID) & STATE_DEAD) || !WithinPersonalRange(this, target, GetWeaponRange(usedLeftHand))) {
 		return;
@@ -7705,10 +7717,24 @@ void Actor::FinishAttack()
 	int tohit, DamageBonus, CriticalBonus, speed, style;
 	if (!hittingheader || !GetCombatDetails(tohit, usedLeftHand, DamageBonus, speed, CriticalBonus, style, target)) return;
 
+	NotifyAttack(target);
+	if (PCStats) PCStats->RegisterFavourite(wi.item->Name, Favourite::Weapon);
+	ResolveAttack(target, usedLeftHand, tohit, DamageBonus, CriticalBonus);
+}
+
+void Actor::NotifyAttack(Actor* target)
+{
 	if (!InParty && target->IsInExtendedParty()) core->GetGame()->PartyAttack = true;
 	target->AttackedBy(this);
 	if (GetStat(IE_STATE_ID) & STATE_BERSERK) BaseStats[IE_CHECKFORBERSERK] = 3;
-	if (PCStats) PCStats->RegisterFavourite(wi.item->Name, Favourite::Weapon);
+}
+
+void Actor::ResolveAttack(Actor* target, bool usedLeftHand, int tohit, int DamageBonus, int CriticalBonus)
+{
+	static int attackRollDiceSides = gamedata->GetMiscRule("ATTACK_ROLL_DICE_SIDES");
+	static EffectRef fx_puppetmarker_ref = { "PuppetMarker", -1 };
+	const WeaponInfo& wi = weaponInfo[usedLeftHand];
+	const ITMExtHeader* hittingheader = wi.extHeader;
 
 	std::string buffer;
 
@@ -7890,8 +7916,7 @@ void Actor::FinishAttack()
 		buffer.append("[Hit]");
 		Log(COMBAT, "Attack", "{}", buffer);
 	}
-	// Don't apply weapon effects when the damage has been nullified.
-	if (damage != 0) {
+	if (damage != 0 || !core->GetDictionary().Get("Weapon effects require damage", 0)) {
 		UseItem(wi.slot, wi.wflags & WEAPON_RANGED ? -2 : -1, target, (critical ? UI_CRITICAL : 0) | UI_NOAURA, damage);
 	}
 	ResetState();
@@ -8149,11 +8174,15 @@ void Actor::UpdateActorState()
 	}
 
 	const auto& anim = currentStance.anim;
-	if (performingAttack) {
-		unsigned int frameCount = anim.empty() ? 9 : anim[0].first->GetFrameCount();
-		unsigned int currentFrame = anim.empty() ? 8 : anim[0].first->GetCurrentFrameIndex();
-		if (currentFrame >= (frameCount > 8 ? 8 : frameCount / 2)) {
-			FinishAttack();
+	if (performingAttack != ATTACK_NONE || attackProjectile) {
+		const unsigned int frameCount = anim.empty() ? 9 : anim[0].first->GetFrameCount();
+		const unsigned int currentFrame = anim.empty() ? 8 : anim[0].first->GetCurrentFrameIndex();
+		const unsigned int impactFrame = frameCount > 8 ? 8 : frameCount / 2;
+		if (performingAttack != ATTACK_NONE) {
+			if (currentFrame >= impactFrame) FinishAttack();
+		} else if (currentFrame == impactFrame) {
+			// A resolved swing survives a target change, but not ClearActions.
+			GetCurrentArea()->AddProjectile(std::move(attackProjectile), Pos, objects.LastTargetPersistent, false);
 		}
 	}
 
@@ -10155,7 +10184,11 @@ bool Actor::UseItem(ieDword slot, int header, const Scriptable* target, ieDword 
 		if (flags & UI_CRITICAL && CFGCache.critHitShake && pm) {
 			pro->Shake = 10;
 		}
-		GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);
+		if (core->GetDictionary().Get("Roll attacks at the impact frame", 0)) {
+			GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);
+		} else {
+			attackProjectile = std::move(pro);
+		}
 	} else { // launch it now as we are not attacking
 		SetOrientation(Pos, target->Pos, false);
 		GetCurrentArea()->AddProjectile(std::move(pro), Pos, tar->GetGlobalID(), false);

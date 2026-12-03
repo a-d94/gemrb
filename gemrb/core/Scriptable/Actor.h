@@ -559,8 +559,12 @@ private:
 	ieDword InTrap = 0;
 
 	char AttackStance = 0;
+	std::unique_ptr<Projectile> attackProjectile;
 	AttackType performingAttack = ATTACK_NONE;
 	ieDword pendingAttackTarget = 0;
+	void FinishAttack();
+	void NotifyAttack(Actor* target);
+	void ResolveAttack(Actor* target, bool leftHand, int tohit, int damageBonus, int criticalBonus);
 	bool secondround = false; // true every second round of attack
 	int attacksperround = 0;
 
@@ -727,7 +731,7 @@ public:
 	/** Gets the Portrait */
 	Holder<Sprite2D> CopyPortrait(int which) const;
 
-	void CancelPendingAttack() { performingAttack = ATTACK_NONE; }
+	void CancelPendingAttack();
 	void SetName(String str, unsigned char type);
 	void SetName(ieStrRef strref, unsigned char type);
 	/* Returns by how much movement speed should be divided to account for loot weight */
@@ -869,10 +873,8 @@ public:
 	/* get the current hit bonus */
 	bool GetCombatDetails(int& tohit, bool leftorright,
 			      int& DamageBonus, int& speed, int& CriticalBonus, int& style, const Actor* target);
-	/* prepares attack against target */
+	/* Starts an attack against the current target. */
 	void PerformAttack(ieDword gameTime);
-	/* finishes attack against target */
-	void FinishAttack();
 	/* returns the adjusted weapon range, since items have odd values stored */
 	unsigned int GetWeaponRange(bool leftOrRight) const;
 	/* filter out any damage reduction that is cancelled by high weapon enchantment and return the resulting resistance */

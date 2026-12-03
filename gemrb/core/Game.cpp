@@ -1931,7 +1931,7 @@ bool Game::RestParty(RestChecks checks, int dream, int hp)
 	int hours = 8;
 	interrupted = !RestPartyInternal(checks, hp, hours);
 	const bool partialRest = interrupted && hours != 8;
-	if (partialRest && !hours) return false;
+	if (partialRest && (!hours || !core->GetDictionary().Get("Hourly rest interruption checks", 0))) return false;
 
 	// rest again?
 	if (!partialRest && (hp == 0 || !allowRepeatedRests)) {

@@ -1450,7 +1450,7 @@ void MoveToObjectCore(Scriptable* Sender, Holder<Action> parameters, ieDword fla
 	}
 	const Map* myarea = Sender->GetCurrentArea();
 	const Map* hisarea = target->GetCurrentArea();
-	const bool crossing = hisarea && hisarea != myarea;
+	const bool crossing = hisarea && hisarea != myarea && core->GetDictionary().Get("Scripted pursuit across areas", 0);
 	if (crossing) {
 		target = actor->GetBase(IE_EA) != EA_FAMILIAR && myarea ? myarea->GetTileMap()->GetTravelTo(hisarea->GetScriptRef()) : nullptr;
 
