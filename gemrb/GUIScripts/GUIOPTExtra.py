@@ -154,6 +154,7 @@ def PrepareINIKeyList ():
 		"Bored Timeout" : "How often do pcs get bored and comment on it or area specifics.",
 		"Hotkeys On Tooltips" : "Should button tooltips show their associated hotkey?",
 		"HP Over Head" : "Always display PC hitpoints over their heads, not just when pressing TAB?",
+		"Head info flags" : "Add flags for name (1), HP (2), spells (4), and actor ID (8). Add selection (16), toggle Tab (32), hover (64), NPCs on Tab (128), or numeric NPC HP (256). Zero keeps the standard display.",
 		"EnableRollFeedback" : "IWD2: the optional detailed feedback on combat and action rolls.",
 		"Strref On" : "Debug option to prefix every string with its string reference from dialog.tlk.",
 		"DefaultCharGenPointsPool" : "IWD2: the starting points to distribute when creating characters.",

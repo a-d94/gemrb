@@ -1175,12 +1175,12 @@ void Map::DrawOverheadText(const Region& viewport) const
 
 	const auto& vars = core->GetDictionary();
 	const unsigned int headFlags = vars.Get("Head info flags", 0);
-	const GameControl* gc = headFlags ? core->GetGameControl() : nullptr;
-	const bool onSelect = gc && vars.Get("Head info on select", 0);
+	const GameControl* gc = headFlags & HeadInfoFields ? core->GetGameControl() : nullptr;
+	const bool onSelect = gc && (headFlags & HeadInfoOnSelect);
 	const bool showTab = gc && gc->IsTabHeadInfoActive();
-	const bool tabNPCs = showTab && vars.Get("Tabbed head info on npcs", 0);
-	const bool numericNPCHealth = gc && vars.Get("NPC full hp info", 0);
-	const Actor* hovered = gc && vars.Get("Replace actor tooltips with head info", 0) ? gc->GetLastActor() : nullptr;
+	const bool tabNPCs = showTab && (headFlags & HeadInfoTabNPCs);
+	const bool numericNPCHealth = headFlags & HeadInfoNumericNPCHealth;
+	const Actor* hovered = gc && (headFlags & HeadInfoOnHover) ? gc->GetLastActor() : nullptr;
 
 	size_t count = actors.size();
 	while (count--) {

@@ -11870,16 +11870,16 @@ String Actor::HeadInfoText(unsigned int flags, bool numericNPCHealth) const
 		if (!text.empty()) text += u'\n';
 		text += line;
 	};
-	if (flags & 1) append(GetName());
-	if ((flags & 2) && HasVisibleHP() && GetStat(IE_EA) != EA_NEUTRAL) {
+	if (flags & HeadInfoName) append(GetName());
+	if ((flags & HeadInfoHP) && HasVisibleHP() && GetStat(IE_EA) != EA_NEUTRAL) {
 		if (InParty || numericNPCHealth) {
 			append(fmt::format(u"{}/{}", GetStat(IE_HITPOINTS), GetStat(IE_MAXHITPOINTS)));
 		} else {
 			append(HPSummaryText());
 		}
 	}
-	if (flags & 4) fxqueue.AppendActiveSpellNames(text);
-	if (flags & 8) append(fmt::format(u"ID: {}", GetGlobalID()));
+	if (flags & HeadInfoSpells) fxqueue.AppendActiveSpellNames(text);
+	if (flags & HeadInfoActorID) append(fmt::format(u"ID: {}", GetGlobalID()));
 	return text;
 }
 

@@ -43,4 +43,17 @@ enum class TargetMode {
 	Pick
 };
 
+enum HeadInfoFlags : unsigned int {
+	HeadInfoName = 1,
+	HeadInfoHP = 2,
+	HeadInfoSpells = 4,
+	HeadInfoActorID = 8,
+	HeadInfoFields = HeadInfoName | HeadInfoHP | HeadInfoSpells | HeadInfoActorID,
+	HeadInfoOnSelect = 16,
+	HeadInfoToggleTab = 32,
+	HeadInfoOnHover = 64,
+	HeadInfoTabNPCs = 128,
+	HeadInfoNumericNPCHealth = 256,
+};
+
 #endif // GAMECONTROLDEFS_H

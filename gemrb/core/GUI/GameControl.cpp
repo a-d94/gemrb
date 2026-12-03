@@ -694,7 +694,10 @@ static void DisplayHeadHPNames(bool enable, const Region& vp)
 bool GameControl::DispatchEvent(const Event& event) const
 {
 	if (event.type == Event::KeyUp) {
-		if (event.keyboard.keycode == GEM_TAB) tabContainerHighlights = false;
+		if (event.keyboard.keycode == GEM_TAB) {
+			tabContainerHighlights = false;
+			if (!(core->GetDictionary().Get("Head info flags", 0) & HeadInfoToggleTab)) tabHeadInfo = false;
+		}
 		return false;
 	}
 
@@ -705,8 +708,9 @@ bool GameControl::DispatchEvent(const Event& event) const
 	if (event.keyboard.keycode == GEM_TAB) {
 		const auto& vars = core->GetDictionary();
 		tabContainerHighlights = vars.Get("Highlight containers on tab", 0);
-		if (vars.Get("Head info flags", 0)) {
-			const bool toggles = vars.Get("Tab toggles head info", 0);
+		const auto headInfo = vars.Get("Head info flags", 0);
+		if (headInfo & HeadInfoFields) {
+			const bool toggles = headInfo & HeadInfoToggleTab;
 			if (!toggles) tabHeadInfo = true;
 			else if (event.keyboard.repeats <= 1) tabHeadInfo = !tabHeadInfo;
 		} else {
@@ -1182,9 +1186,7 @@ bool GameControl::OnKeyRelease(const KeyboardEvent& key, unsigned short mod)
 	switch (key.keycode) {
 			//FIXME: move these to guiscript
 		case GEM_TAB: // remove overhead partymember hp/maxhp / names
-			if (core->GetDictionary().Get("Head info flags", 0)) {
-				if (!core->GetDictionary().Get("Tab toggles head info", 0)) tabHeadInfo = false;
-			} else {
+			if (!(core->GetDictionary().Get("Head info flags", 0) & HeadInfoFields)) {
 				DisplayHeadHPNames(false, viewport);
 			}
 			break;
@@ -1230,7 +1232,8 @@ String GameControl::TooltipText() const
 		return View::TooltipText();
 	}
 	const auto& vars = core->GetDictionary();
-	if (vars.Get("Head info flags", 0) && vars.Get("Replace actor tooltips with head info", 0)) {
+	const auto headInfo = vars.Get("Head info flags", 0);
+	if ((headInfo & HeadInfoFields) && (headInfo & HeadInfoOnHover)) {
 		return View::TooltipText();
 	}
 

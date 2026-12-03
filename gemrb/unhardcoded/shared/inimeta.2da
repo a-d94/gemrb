@@ -20,6 +20,7 @@ Subtitles                          checkbox
 Bored_Timeout                      textedit
 Hotkeys_On_Tooltips                checkbox
 HP_Over_Head                       checkbox
+Head_info_flags                    textedit
 EnableRollFeedback                 checkbox
 Strref_On                          checkbox
 Spacer                             none
