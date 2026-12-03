@@ -1713,9 +1713,7 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 	}
 
 	const bool base = fx->TimingMode == FX_DURATION_INSTANT_PERMANENT;
-	const bool useDelta = fx->Parameter2 < 3 && core->GetDictionary().Get("Max HP grants only the increase", 0);
-	const bool firstBonus = fx->FirstApply && !(fx->IsVariable & 1);
-	const bool adjustCurrent = useDelta && fx->FirstApply && (base || firstBonus);
+	const bool adjustCurrent = fx->Parameter2 < 3 && fx->FirstApply && (base || !(fx->IsVariable & 1));
 	const int oldMaxHP = adjustCurrent ? static_cast<int>(target->GetStat(IE_MAXHITPOINTS)) : 0;
 
 	switch (fx->Parameter2) {
@@ -1727,33 +1725,20 @@ int fx_maximum_hp_modifier(Scriptable* /*Owner*/, Actor* target, Effect* fx)
 			} else {
 				STAT_ADD(IE_MAXHITPOINTS, fx->Parameter1);
 			}
-			if (!useDelta && fx->Parameter2 == 0 && (base || firstBonus)) {
-				BASE_ADD(IE_HITPOINTS, fx->Parameter1);
-				if (!base) fx->IsVariable |= 1;
-			}
 			break;
-		case 1: // with current hp bonus, but unimplemented in the original
+		case 1:
 		case 4:
 			if (base) {
 				BASE_SET(IE_MAXHITPOINTS, fx->Parameter1);
 			} else {
 				STAT_SET(IE_MAXHITPOINTS, fx->Parameter1);
 			}
-			if (!useDelta && fx->Parameter2 == 1 && firstBonus) {
-				BASE_ADD(IE_HITPOINTS, fx->Parameter1);
-				fx->IsVariable |= 1;
-			}
 			break;
 		case 2:
 			if (base) {
 				BASE_MUL(IE_MAXHITPOINTS, fx->Parameter1);
-				if (!useDelta) BASE_MUL(IE_HITPOINTS, fx->Parameter1);
 			} else {
 				target->NewStat(IE_MAXHITPOINTS, target->GetStat(IE_MAXHITPOINTS) * fx->Parameter1 / 100, MOD_ABSOLUTE);
-				if (!useDelta && firstBonus) {
-					target->NewBase(IE_HITPOINTS, target->GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100, MOD_ABSOLUTE);
-					fx->IsVariable |= 1;
-				}
 			}
 			break;
 		case 5: // no current hp bonus
