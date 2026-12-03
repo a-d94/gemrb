@@ -1110,28 +1110,31 @@ def ToBagPressed ():
 	UpdateStoreShoppingWindow (GemRB.GetView('WINSHOP'))
 	return
 
+def SelectedSales (pc):
+	count = Bag['StoreItemCount'] if Bag else len(inventory_slots)
+	for i in range(count - 1, -1, -1):
+		index = i if Bag else inventory_slots[i]
+		flags = GemRB.IsValidStoreItem(pc, index, ITEM_BAG if Bag else ITEM_PC)
+		if flags & (SHOP_SELECT | SHOP_SELL) != (SHOP_SELECT | SHOP_SELL):
+			continue
+		slot = GemRB.GetStoreItem(index, STORE_BAG) if Bag else GemRB.GetSlotItem(pc, index)
+		if not slot or (Bag and slot['Amount'] < 1):
+			continue
+		item = GemRB.GetItem(slot['ItemResRef'])
+		if not item:
+			continue
+		price = 1 if Inventory or flags & SHOP_ID else GetRealPrice(pc, "buy", item, slot)
+		yield index, price, min(slot['Purchased'], slot['Amount']) if Bag else 1
+
 def SellPressed ():
 	pc = GemRB.GameGetSelectedPCSingle ()
-	if Bag:
-		RightCount = Bag['StoreItemCount']
-		#going backwards because removed items shift the slots
-		for Slot in range (RightCount-1, -1, -1):
-			Flags = GemRB.IsValidStoreItem (pc, Slot, ITEM_BAG)
-			if Flags & SHOP_SELECT:
-				#NOTE: what if the transaction fails?
-				GemRB.ChangeStoreItem (pc, Slot, SHOP_SELL)
-	else:
-		RightCount = len (inventory_slots)
-		#no need to go reverse
-		for Slot in range (RightCount):
-			Flags = GemRB.IsValidStoreItem (pc, inventory_slots[Slot], ITEM_PC) & SHOP_SELECT
-			if Flags:
-				GemRB.ChangeStoreItem (pc, inventory_slots[Slot], SHOP_SELL)
-
-	GemRB.GameSetPartyGold (GemRB.GameGetPartyGold ()+SellSum)
-	GemRB.PlaySound(DEF_SOLD)
-	UpdateStoreShoppingWindow (GemRB.GetView('WINSHOP'))
-	return
+	# Snapshot the displayed quotes before stock changes affect depreciation or row indices.
+	sales = list(SelectedSales(pc))
+	proceeds = sum(price * GemRB.ChangeStoreItem(pc, index, SHOP_SELL, 1) for index, price, _ in sales)
+	if proceeds:
+		GemRB.GameSetPartyGold(GemRB.GameGetPartyGold() + proceeds)
+		GemRB.PlaySound(DEF_SOLD)
+	UpdateStoreShoppingWindow(GemRB.GetView('WINSHOP'))
 
 def OpenBag (Window):
 	if Bag:
@@ -1142,10 +1145,14 @@ def OpenBag (Window):
 	if Inventory:
 		return
 	pc = GemRB.GameGetSelectedPCSingle ()
-	RightIndex = GemRB.GetVar ("RightIndex")
+	RightIndex = GemRB.GetVar ("RightIndex") + GemRB.GetVar ("RightTopIndex")
+	if not 0 <= RightIndex < len(inventory_slots):
+		return
 	Slot = GemRB.GetSlotItem (pc, inventory_slots[RightIndex])
+	if not Slot:
+		return
 	Item = GemRB.GetItem (Slot['ItemResRef'])
-	if Item['Function'] & ITM_F_CONTAINER:
+	if Item and Item['Function'] & ITM_F_CONTAINER:
 		GemRB.SetVar ("RightIndex", 0)
 		GemRB.SetVar ("RightTopIndex", 0)
 		GemRB.SetVar ("Index", 0)
@@ -1207,27 +1214,7 @@ def RedrawStoreShoppingWindow (Window):
 		RightCount = Bag['StoreItemCount']
 	else:
 		RightCount = len(inventory_slots)
-	SellSum = 0
-	for i in range (RightCount):
-		if Bag:
-			Flags = GemRB.IsValidStoreItem (pc, i, ITEM_BAG)
-		else:
-			Flags = GemRB.IsValidStoreItem (pc, inventory_slots[i], ITEM_PC)
-		if Flags & SHOP_SELECT:
-			if Bag:
-				Slot = GemRB.GetStoreItem (i, STORE_BAG)
-			else:
-				Slot = GemRB.GetSlotItem (pc, inventory_slots[i])
-			Item = GemRB.GetItem (Slot['ItemResRef'])
-			if Inventory:
-				Price = 1
-			else:
-				Price = GetRealPrice (pc, "buy", Item, Slot)
-				if Bag:
-					Price *= Slot['Purchased']
-			if Flags & SHOP_ID:
-				Price = 1
-			SellSum = SellSum + Price
+	SellSum = sum(price * quantity for _, price, quantity in SelectedSales(pc))
 
 	Label = Window.GetControlAlias ('PRICEB')
 	if Inventory:
@@ -1308,12 +1295,16 @@ def OpenItemAmountWindow (ShopWin, store = STORE_MAIN):
 	else:
 		return
 
-	Window = GemRB.LoadWindow (wid, "GUISTORE")
 	if store == STORE_MAIN:
 		Index = GemRB.GetVar ("LeftIndex") + GemRB.GetVar ("LeftTopIndex")
 	else:
 		Index = GemRB.GetVar ("RightIndex") + GemRB.GetVar ("RightTopIndex")
+		if not GemRB.IsValidStoreItem(GemRB.GameGetSelectedPCSingle(), Index, ITEM_BAG) & SHOP_SELL:
+			return
 	Slot = GemRB.GetStoreItem (Index, store)
+	if not Slot:
+		return
+	Window = GemRB.LoadWindow (wid, "GUISTORE")
 	Amount = Slot['Purchased']
 	if Amount == 0:
 		Amount = 1

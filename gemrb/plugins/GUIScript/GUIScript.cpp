@@ -7218,6 +7218,7 @@ static PyObject* GemRB_IsValidStoreItem(PyObject* /*self*/, PyObject* args)
 
 	ResRef ItemResRef;
 	ieDword Flags;
+	bool finiteBagStock = true;
 
 	if (type) {
 		const STOItem* si = nullptr;
@@ -7231,6 +7232,7 @@ static PyObject* GemRB_IsValidStoreItem(PyObject* /*self*/, PyObject* args)
 		}
 		ItemResRef = si->ItemResRef;
 		Flags = si->Flags;
+		if (type == 2) finiteBagStock = si->AmountInStock && si->InfiniteSupply != -1;
 	} else {
 		const CREItem* si = actor->inventory.GetSlotItem(core->QuerySlot(Slot));
 		if (!si) {
@@ -7239,6 +7241,7 @@ static PyObject* GemRB_IsValidStoreItem(PyObject* /*self*/, PyObject* args)
 		ItemResRef = si->ItemResRef;
 		Flags = si->Flags;
 	}
+	if (type == 2 && (rhstore == store || !rhstore->IsBag())) return PyLong_FromLong(0);
 	const Item* item = gamedata->GetItem(ItemResRef, true);
 	if (!item) {
 		Log(ERROR, "GUIScript", "Invalid resource reference: {}", ItemResRef);
@@ -7251,7 +7254,7 @@ static PyObject* GemRB_IsValidStoreItem(PyObject* /*self*/, PyObject* args)
 	}
 
 	//don't allow putting a bag into itself
-	if (ItemResRef == store->Name) {
+	if (ItemResRef == store->Name || !finiteBagStock) {
 		ret &= ~StoreActionFlags::Sell;
 	}
 	//this is a hack to report on selected items
@@ -7269,10 +7272,6 @@ static PyObject* GemRB_IsValidStoreItem(PyObject* /*self*/, PyObject* args)
 		StoreActionFlags accept = rhstore->AcceptableItemType(item->ItemType, Flags, true);
 		if (!(accept & StoreActionFlags::Sell)) {
 			ret &= ~StoreActionFlags::Buy;
-		}
-		//probably won't happen in sane games, but doesn't hurt to check
-		if (!(accept & StoreActionFlags::Buy)) {
-			ret &= ~StoreActionFlags::Sell;
 		}
 
 		if (rhstore->Capacity && rhstore->Capacity <= rhstore->GetRealStockSize()) {
@@ -7414,7 +7413,7 @@ static int SellBetweenStores(STOItem* si, StoreActionFlags action, Store* store)
 PyDoc_STRVAR(GemRB_ChangeStoreItem__doc,
 	     "===== ChangeStoreItem =====\n\
 \n\
-**Prototype:** GemRB.ChangeStoreItem (PartyID, slot, action)\n\
+**Prototype:** GemRB.ChangeStoreItem (PartyID, slot, action[, reportQuantity])\n\
 \n\
 **Description:** Performs a buy, sell, identify or steal action. It has the \n\
 same bit values as IsValidStoreItem. It can also toggle the selection of an item.\n\
@@ -7430,6 +7429,7 @@ the PC's inventory.\n\
     * 4 - identify\n\
     * 8 - steal\n\
     * Add 0x20000 for selection (in case of buy/sell only)\n\
+  * reportQuantity - for a sale, return the number of inventory entries or bag stock units actually sold\n\
 \n\
 **Return value:**\n\
   * 0 - failure\n\
@@ -7490,9 +7490,10 @@ static PyObject* ChangeSelectedStoreItem(Store* store, int slot, Actor* actor, S
 	return PyLong_FromLong(res);
 }
 
-static PyObject* ChangeStoreItem(Store* store, int slot, Actor* actor, StoreActionFlags action)
+static PyObject* ChangeStoreItem(Store* store, int slot, Actor* actor, StoreActionFlags action, bool reportQuantity)
 {
 	int res = ASI_FAILED;
+	int quantity = 0;
 
 	switch (action) {
 		case StoreActionFlags::Steal:
@@ -7570,11 +7571,28 @@ static PyObject* ChangeStoreItem(Store* store, int slot, Actor* actor, StoreActi
 					if (!si) {
 						return RuntimeError("Bag item not found!");
 					}
-					res = SellBetweenStores(si, action, store);
+					if (rhstore == store || !rhstore->IsBag() || si->InfiniteSupply == -1) break;
+					const Item* item = gamedata->GetItem(si->ItemResRef, true);
+					if (!item) break;
+					const bool sellable = si->ItemResRef != store->Name &&
+							      bool(store->AcceptableItemType(item->ItemType, si->Flags, true) & StoreActionFlags::Sell);
+					gamedata->FreeItem(item, si->ItemResRef, false);
+					if (!sellable) break;
+					const auto stock = si->AmountInStock;
+					if (store->IsBag() || (si->Flags & IE_INV_ITEM_RESELLABLE)) {
+						SellBetweenStores(si, action, store);
+					} else {
+						const auto sold = std::min<ieDword>(stock, si->PurchasedAmount);
+						si->AmountInStock -= sold;
+						si->PurchasedAmount -= sold;
+					}
+					quantity = stock - si->AmountInStock;
+					if (!quantity) break;
+					res = ASI_SUCCESS;
 
 					//if no item remained, remove it
 					if (si->AmountInStock) {
-						si->Flags &= ~IE_INV_ITEM_SELECTED;
+						if (!si->PurchasedAmount) si->Flags &= ~IE_INV_ITEM_SELECTED;
 					} else {
 						rhstore->RemoveItem(si);
 						delete si;
@@ -7592,6 +7610,7 @@ static PyObject* ChangeStoreItem(Store* store, int slot, Actor* actor, StoreActi
 						store->AddItem(si);
 					}
 					delete si;
+					quantity = 1;
 					res = ASI_SUCCESS;
 				}
 				break;
@@ -7599,7 +7618,7 @@ static PyObject* ChangeStoreItem(Store* store, int slot, Actor* actor, StoreActi
 		default:
 			break;
 	}
-	return PyLong_FromLong(res);
+	return PyLong_FromLong(reportQuantity && action == StoreActionFlags::Sell ? quantity : res);
 }
 
 static PyObject* GemRB_ChangeStoreItem(PyObject* /*self*/, PyObject* args)
@@ -7607,7 +7626,8 @@ static PyObject* GemRB_ChangeStoreItem(PyObject* /*self*/, PyObject* args)
 	int globalID;
 	int slot;
 	int actint;
-	PARSE_ARGS(args, "iii", &globalID, &slot, &actint);
+	int reportQuantity = 0;
+	PARSE_ARGS(args, "iii|i", &globalID, &slot, &actint, &reportQuantity);
 	GET_GAME();
 	GET_ACTOR_GLOBAL();
 
@@ -7621,7 +7641,7 @@ static PyObject* GemRB_ChangeStoreItem(PyObject* /*self*/, PyObject* args)
 		return ChangeSelectedStoreItem(store, slot, actor, action ^ StoreActionFlags::Select);
 	}
 
-	return ChangeStoreItem(store, slot, actor, action);
+	return ChangeStoreItem(store, slot, actor, action, reportQuantity != 0);
 }
 
 PyDoc_STRVAR(GemRB_GetStoreItem__doc,
