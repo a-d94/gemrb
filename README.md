@@ -25,6 +25,9 @@ from the CDs using the unshield tool.
 Documentation can be found on the [website](https://gemrb.org/Documentation),
 in `gemrb/docs/` and the [gemrb.6 man page](https://gemrb.org/Manpage.html).
 
+See [Fork changes and settings](gemrb/docs/en/ForkChanges.md) for this branch's
+bug fixes, optional gameplay changes, and configuration examples.
+
 If you want to help out, start by reading this
 list of [options, tips and priorities](https://github.com/gemrb/gemrb/blob/master/CONTRIBUTING.md).
 
